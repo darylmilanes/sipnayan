@@ -190,3 +190,39 @@ dialog .dismiss{background:#33415f;color:white;margin-top:18px;box-shadow:0 4px 
 .scene svg>*{transform-box:view-box}
 .solvedGroups{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:100%;font-size:16px}
 .solvedGroups span{background:#fff;border:1px solid #70cbb0;border-radius:10px;padding:3px 5px;line-height:1.15}
+/* Reserve four full rows so the mango controls never shift. */
+.orchard .basket{width:min(100%,248px);height:130px;align-items:center;justify-items:center;transition:background-color .22s,border-color .22s}
+.orchard .basket.correctPick{border-color:#159057;outline:0;box-shadow:inset 0 0 0 3px #60cf88}
+.panel:has(.orchard) p[role=status]{min-height:2.6em;margin:4px 0;display:grid;place-content:center;font-size:16px}
+.group.coconuts{width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 0}
+.coconuts i{flex:0 0 20%;text-align:center}
+.solvedGroups .dotPair,.solvedGroups .soloDot{font-size:clamp(14px,4vw,21px);font-weight:900;white-space:nowrap;color:#087342;background:#dbffe9;border-color:#65cf94}
+.solvedGroups .soloDot{color:#b00022;background:#ffe5e9;border-color:#f26a85}
+.board:has(.solvedGroups) small{width:100%;text-align:center}
+.spotlight{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at center,#285e85,#101c43);animation:showcase 3s both}
+.spotlight .prize{display:flex;flex-direction:column;align-items:center;background:none;color:#fff;gap:10px;animation:none}
+.spotlight .prize span{width:min(53vw,32vh,235px);font-size:min(32vw,20vh,145px);background:#fff6cd;border:7px solid white;box-shadow:0 0 0 9px #ffd357,0 0 78px #ffd253aa;animation:stickerShow 3s both}
+.spotlight .prize b,.spotlight .prize small{align-self:center}
+.spotlight .prize b{font-size:30px;margin-top:28px;color:#ffe488}
+.spotlight .prize small{font-size:18px}
+@keyframes showcase{0%,100%{opacity:0}9%,93%{opacity:1}}
+@keyframes stickerShow{0%{transform:scale(.15) rotate(-35deg)}19%{transform:scale(1.1) rotate(9deg)}33%,66%{transform:scale(1) rotate(-5deg)}50%,80%{transform:scale(1.04) rotate(4deg)}100%{transform:scale(.88)}}
+.canvasPaint,.paintMix{width:100%;height:94px;display:grid;place-items:center;position:relative;isolation:isolate}
+.scene:has(.canvasPaint){overflow:hidden;position:relative;isolation:isolate;background:var(--result)}
+.canvasPaint{position:static}
+.canvasPaint i{position:absolute;inset:0;background:#eaf8f6;animation:brushFill 1.65s both;z-index:-1}
+.canvasPaint span{position:absolute;font-size:43px;left:0;top:0;animation:brush 1.65s both}
+@keyframes brushFill{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}100%{clip-path:polygon(0 100%,100% 100%,100% 100%,0 100%)}}
+@keyframes brush{0%{transform:translate(-15%,-50%)}26%{left:90%;top:10%}52%{left:0;top:36%}77%{left:90%;top:57%}100%{left:0;top:72%;transform:rotate(-18deg)}}
+.paintName{font-size:21px;text-transform:capitalize;background:white;border-radius:16px;padding:4px 14px;z-index:2;animation:paintLabel .34s 1.45s both}
+@keyframes paintLabel{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+.paintMix .swatch,.paintMix i{position:absolute;top:0;width:60px;height:60px;border-radius:50%}
+.paintMix .swatch{--start:-110%;animation:mergePaint 1.3s both}
+.paintMix .swatch:nth-child(2){--start:110%}
+.paintMix i{background:var(--result);animation:mixedPaint .65s .82s both;box-shadow:inset 5px 5px #ffffff50,inset -5px -6px #0001}
+.paintMix .paintName{align-self:end}
+@keyframes mergePaint{0%,15%{transform:translateX(var(--start))}72%{transform:translateX(0) scale(.92);opacity:1}100%{transform:scale(.5);opacity:0}}
+@keyframes mixedPaint{0%{transform:scale(0)}70%{transform:scale(1.14)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.canvasPaint i,.paintMix .swatch{display:none}.orchard .basket{transition:none}}
+.panel[inert] .prize{display:none}
+.panel:has(.paint) .scene{height:122px}

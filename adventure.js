@@ -6,7 +6,7 @@ const extra=[
 const places=[
  ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[0,6,38,5,1,3,8,20]],
  ['🏖️','Palawan beach','Pawi needs a trail of shapes to reach the sea.',[7,39,2,14,15,16,12]],
- ['<img class="miniJeep" src="jeepney.webp" alt="Jeepney">','Manila streets','Help Tala get the riders to town and count their shells.',[9,10,11,19,4,13,17,18]],
+ ['<img class="miniJeep" src="jeepney.webp" alt="Jeepney">','Manila streets','Help Tala get the passengers to town and count their shells.',[9,10,11,19,4,13,17,18]],
  ['🏝️','Cebu market','Kiko is shopping for a picnic. Help him pay.',[21,22,23,24,25,26]],
  ['🛖','Bohol village','Build a house with Pawi and get ready for the guests.',[36,29,30,31,27,28]],
  ['🎊','Davao festival','Tala wants everyone to get a fair share of the treats.',[32,33,34,35,37]]
@@ -61,9 +61,15 @@ function productPhrase(item,capital=false){
  const article=/^[aeiou]/i.test(name)?'an':'a';
  return (capital?picture+' A'+article.slice(1)+' '+name:article+' '+name+' '+picture)
 }
-function quantity(n,one,many=one+'s'){return n+' '+(n===1?one:many)}
+const fmt=n=>n.toLocaleString('en-US');
+function quantity(n,one,many=one+'s'){return fmt(n)+' '+(n===1?one:many)}
 function fixSavedPrompt(r){
  if(!r?.q)return;
+ if(r.id===21){
+  const commas=(_,v)=>'₱'+fmt(Number(v));
+  r.q=r.q.replace(/₱(\d{4,})/g,commas);
+  r.hint=r.hint.replace(/₱(\d{4,})/g,commas)
+ }
  for(const food of foods){
   r.q=r.q.replace('on a '+food+'.','on '+productPhrase(food)+'.');
   if(r.q.startsWith(food+' costs'))r.q=r.q.replace(food,productPhrase(food,true))
@@ -82,8 +88,8 @@ function makeExtra(id,n,L){
  case 21:{
   const bank=n%2===1,values=bank?pesos.slice(4,6+L*2):pesos.slice(0,4);
   const value=pick(values);answer=1+rand(L+2);
-  q=`How many ₱${value} ${bank?'bills':'coins'} make ₱${value*answer}?`;
-  board=bank?'💵':'🪙';hint=`Keep adding ₱${value} until you reach the total.`;break
+  q=`How many ₱${fmt(value)} ${bank?'bills':'coins'} make ₱${fmt(value*answer)}?`;
+  board=bank?'💵':'🪙';hint=`Keep adding ₱${fmt(value)} until you reach the total.`;break
  }
  case 22:
   answer=a+b+L*10;q=`Pay exactly ₱${answer} for the ${food}.`;hint='Start with the largest coin or bill that fits.';break;
@@ -201,7 +207,7 @@ function checkout(r){
  ${r.miss?'<p>💡 '+(r.picked>r.answer?'Too much. Take some back.':'Add a little more.')+'</p>':''}
  ${btn('check',giving?'Give change':'Pay','wide mint')}${r.picked?btn('empty','Clear','wide pick'):''}</section>`
 }
-function money(v){return (v<=20?'🪙':'💵')+' ₱'+v}
+function money(v){return (v<=20?'🪙':'💵')+' ₱'+fmt(v)}
 
 function extraView(r){
  if(r.id===22||r.id===24||(r.id===25&&r.stage))return checkout(r);
@@ -223,13 +229,13 @@ function award(){
  const pool=missing.length?missing:ids,index=pool[rand(pool.length)];
  book[index]=(book[index]||0)+1;
  kid.latest=index;
- return `<div class="prize"><span>${stickers[index]}</span><b>${book[index]===1?'New sticker!':'Sticker × '+book[index]}</b><small>${book.filter(Boolean).length} of ${stickers.length} collected</small></div>`
+ return `<div class="prize"><span>${stickers[index]}</span><b>${book[index]===1?'New sticker!':'Sticker × '+fmt(book[index])}</b><small>${book.filter(Boolean).length} of ${stickers.length} collected</small></div>`
 }
 function collection(){
  const book=album(kid),count=book.filter(Boolean).length;
  return `<h2>Sticker collection</h2><section class="panel"><b>${count} of ${stickers.length} collected</b>
  <p>Finish five questions to earn a surprise sticker!</p>
- <div class="album">${stickers.map((s,i)=>book[i]?`<div class="stamp ${i===kid.latest?'latest':''}">${s}${book[i]>1?'<small>×'+book[i]+'</small>':''}</div>`:'<div class="stamp blank">?</div>').join('')}</div></section>`
+ <div class="album">${stickers.map((s,i)=>book[i]?`<div class="stamp ${i===kid.latest?'latest':''}">${s}${book[i]>1?'<small>×'+fmt(book[i])+'</small>':''}</div>`:'<div class="stamp blank">?</div>').join('')}</div></section>`
 }
 function dressed(){return pet(kid.avatar)}
 // First unfinished activity plus completed and previously started activities.
@@ -279,14 +285,14 @@ function rows(){
 }
 function dashboard(keep=false){
  const p=plan();
- popup(`<h2>${esc(kid.name)} · Age ${kid.age}</h2><p>⭐ ${kid.stars} · ${quantity(route.filter(i=>skill(i).mastered).length,'skill')} mastered</p>
- <div class="stats">${periods().map(([s,total,solo,min])=>`<p><b>${s}</b><br>${solo} of ${total} solved independently · ${min} min</p>`).join('')}</div>
+ popup(`<h2>${esc(kid.name)} · Age ${kid.age}</h2><p>⭐ ${fmt(kid.stars)} · ${quantity(route.filter(i=>skill(i).mastered).length,'skill')} mastered</p>
+ <div class="stats">${periods().map(([s,total,solo,min])=>`<p><b>${s}</b><br>${fmt(solo)} of ${fmt(total)} solved independently · ${fmt(min)} min</p>`).join('')}</div>
  <p>Active play time is approximate. Weeks start Monday. Reports use the latest 6,000 answers since v2.0.</p>
  ${available(p.pick)?btn('start'+p.pick,'Practice · '+titles()[p.pick],'wide mint'):''}
  <h3>Break reminder</h3>${grid([0,10,15,30].map(n=>btn('remind'+n,n?n+' min':'Off',(kid.reminder||0)===n?'gold':'pick')).join(''))}
  <div class="stack">${[['report','Download report (CSV)'],['sheet','Print practice sheet'],['cert','Achievement certificate'],['backup','Back up profiles and progress'],['restore','Restore profiles']].map(([a,l])=>btn(a,l,'blue')).join('')}</div>
  <p>Backups include progress and rewards. Unfinished rounds restart after import.</p><h3>Skill reports</h3><p>Mastery needs at least 8 answers and 80% independent success over the last 10.</p>
- ${rows().map(([name,x,y,state,l],j)=>`<details><summary>${name} · ${state}</summary><p>${x} independent · ${y} assisted · Level ${l}</p>${available(route[j])&&route[j]!==p.pick?btn('start'+route[j],'Practice','mint'):''}</details>`).join('')}`,keep)
+ ${rows().map(([name,x,y,state,l],j)=>`<details><summary>${name} · ${state}</summary><p>${fmt(x)} independent · ${fmt(y)} assisted · Level ${l}</p>${available(route[j])&&route[j]!==p.pick?btn('start'+route[j],'Practice','mint'):''}</details>`).join('')}`,keep)
 }
 function download(name,text,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)

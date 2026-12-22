@@ -4,7 +4,7 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=!['2.3','2.4'].includes(db.release);db.release='2.4';
+const upgrading=!['2.3','2.4','2.5'].includes(db.release);db.release='2.5';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -49,7 +49,7 @@ function pet(i=0,m=''){
  </svg>`
 }
 function header(){
- return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('settings','⚙️','Settings')}</header>`
+ return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${fmt(kid.stars)}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('settings','⚙️','Settings')}</header>`
 }
 const games=['Mango Mania','Catch It!','Pawi’s Path','Banana Balance','Lobo Pop'];
 const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖','🔗','📏','🧱','🦘','🧦','⚖️','🔄','💡','🛞','🎣'];
@@ -134,7 +134,7 @@ function view(){
  if(page==='finish')return '<h2>'+'Round complete!'+'</h2>'+btn('home','Home','gold');
  const title=`<h2>${sections()[pages.indexOf(page)]}</h2>`;
  if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
- if(page==='rewards')return title+btn('collection','✨ Sticker collection','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
+ if(page==='rewards')return title+btn('collection','✨ Sticker collection','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${fmt(kid.stars)}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
  return journey()
 }
 const rand=n=>Math.floor(Math.random()*n);
@@ -154,7 +154,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.4</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.5</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -189,7 +189,7 @@ let gate;
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
  const act=el.dataset.a;if(!act)return;const num=Number(act.replace(/\D/g,''));
- if(locked&&act!=='home'&&act!=='mute'&&!(page==='finish'&&(act.startsWith('start')||act==='map')))return;
+ if(locked&&act!=='home'&&act!=='mute')return;
  if(!['mute','soundAll','fx','music'].includes(act)){
   sounds.sync();if(act!=='check'&&!act.startsWith('ans'))sounds.effect(act==='less'?'low':'tap')
  }
@@ -255,7 +255,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.4');
+  const cache=await caches.open('sipnayan-2.5');
   await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -359,9 +359,9 @@ function lesson(r){
  case 2:return ['What comes next?',seq.map(shape).join(' ')+' '+slot,'Find the part that repeats.'];
  case 3:return ['Balance the baskets.','','Move a banana from the bigger group to the smaller group.'];
  case 8:return [n%2?'Which group has fewer shells?':'Which group has more shells?','',countTip];
- case 6:return ['How many coconuts are there?',group(a,'🥥'),countTip];
+ case 6:return ['How many coconuts are there?',group(a,'🥥').replace('class="group"','class="group coconuts"'),countTip];
  case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.','Look for two long sides and two short sides.'][r.answer]];
- case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　${slot}</div>`,'Take the known part away from the total.'];
+ case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b} + ${slot}</div>`,'Take the known part away from the total.'];
  case 12:{
   const start=Math.max(0,Math.min(94,pos-3));
   return [`Start at ${a}. Move ${quantity(b,'step')} to the ${add?'right':'left'}.`,`<div class="track">${Array.from({length:7},(_,i)=>`<span class="${start+i===pos?'here':''}">${start+i}</span>`).join('')}</div>`,'Each tap moves one space.']
@@ -372,7 +372,7 @@ function lesson(r){
  case 16:return ['Choose the sign.',`${a} ${slot} ${b}`,'The open side faces the bigger number. Use = for a tie.'];
  case 17:return ['Trade tens and ones.',sum,'Ten dots make one bar. A bar can also open into ten dots.'];
  case 18:return [`Mia has ${quantity(a,'shell')}. She ${add?'gets':'gives away'} ${b}${add?' more':''}. How many does she have now?`,stage?sum:'🐚',[mathTip,'Does Mia have more or fewer now?'][stage?0:1]];
- case 19:return ['How many riders are on the jeepney now?',`<div class="ride"><img src="jeepney.webp" alt="Colorful Philippine jeepney"><b>${a} rider${a===1?'':'s'}</b><small>${b} ${b===1?'gets':'get'} ${add?'on':'off'}.</small></div>`,add?'Count the new riders too.':'Count back once for each rider who leaves.'];
+ case 19:return ['How many passengers are on the jeepney now?',`<div class="ride"><img src="jeepney.webp" alt="Colorful Philippine jeepney"><b>${a} passenger${a===1?'':'s'}</b><small>${b} ${b===1?'gets':'get'} ${add?'on':'off'}.</small></div>`,add?'Count the new passengers too.':'Count back once for each rider who leaves.'];
  case 20:return [n%2?'Catch the fish from the largest number to the smallest.':'Catch the fish from the smallest number to the largest.',`🎣 ${r.net.join(' · ')||'…'}`,'Compare the numbers still in the water.'];
  default:return ['Solve it.',sum,mathTip]
  }
@@ -387,7 +387,7 @@ function fishView(r){
 }
 function catchFish(r,v,button){
  const slot=document.querySelectorAll('.catchSlot')[r.net.length];
- if(!slot||!button.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return answerNow(v);
+ if(!slot||!button.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return answerNow(v,button);
  locked=true;
  const from=button.getBoundingClientRect(),to=slot.getBoundingClientRect();
  const x=to.left+to.width/2-from.left-from.width/2,y=to.top+to.height/2-from.top-from.height/2;
@@ -396,7 +396,7 @@ function catchFish(r,v,button){
  const flight=fish.animate([{transform:'translate(0,0)'},{transform:'translate('+x*.55+'px,'+(y-28)+'px) rotate(15deg) scale(.8)'},{transform:'translate('+x+'px,'+y+'px) scale(.45)'}],{duration:490,fill:'forwards',easing:'ease-in-out'});
  flight.onfinish=flight.oncancel=()=>{
   if(!button.isConnected||kid.round!==r||page!=='round')return;
-  locked=false;answerNow(v)
+  locked=false;answerNow(v,button)
  }
 }
 function balanceView(r){
@@ -528,44 +528,54 @@ function retry(){
  kid.round.help=true;kid.round.miss++;save();show('round')
 }
 // Reveal grouping only after the child has solved the problem.
-function showGroups(r){
+function showGroups(r,reduce){
  const board=main.querySelector('.board');
  if(!board)return 0;
- let groups;
- if(r.id===15){
-  if(!r.a)return 0;
-  groups=Array.from({length:Math.ceil(r.a/2)},(_,i)=>i*2+1<r.a?'● ●':'●');
- }else{
-  groups=Array.from({length:r.data[0]},()=> (r.id===33?'🍌':'●').repeat(r.answer))
- }
+ const parity=r.id===15;
+ const groups=parity?Array.from({length:Math.ceil(r.a/2)},(_,i)=>i*2+1<r.a?'● ●':'●'):
+  Array.from({length:r.data[0]},()=> (r.id===33?'🍌':'●').repeat(r.answer));
  const icon=r.id===33?'🙂 ':r.id===35?'🧺 ':'';
- board.innerHTML='<div class="solvedGroups">'+groups.map(g=>'<span>'+icon+g+'</span>').join('')+'</div>';
- board.querySelectorAll('span').forEach((el,i)=>el.animate([
-  {transform:'translateY(-8px) scale(.75)',opacity:.2},{transform:'none',opacity:1}
- ],{duration:230,delay:i*360/groups.length}));
- return 1020
+ const caption=parity?`<small>${r.a} is ${r.a%2?'odd. One dot is left over.':'even. No dots are left over.'}</small>`:'';
+ board.innerHTML='<div class="solvedGroups">'+groups.map(g=>'<span class="'+(parity?(g==='●'?'soloDot':'dotPair'):'')+'">'+icon+g+'</span>').join('')+'</div>'+caption;
+ if(!reduce)board.querySelectorAll('span').forEach((el,i)=>el.animate([
+  {transform:'translateY(-8px) scale(.75)',opacity:0},{transform:'none',opacity:1}
+ ],{duration:380,delay:i*Math.min(190,1300/groups.length),fill:'backwards'}));
+ return parity?3400:2300
+}
+function paintAnswer(r){
+ const scene=$('.scene');
+ scene.style.setProperty('--result',inks[r.answer]);
+ const label='<strong class="paintName">'+paints[r.answer]+'</strong>';
+ if(r.id===38){
+  scene.innerHTML='<div class="canvasPaint"><i></i><span>🖌️</span>'+label+'</div>'
+ }else{
+  scene.innerHTML='<div class="paintMix">'+r.data.map(v=>swatch(v)).join('')+'<i></i>'+label+'</div>'
+ }
+ return 2600
 }
 function confirmChoice(r,button){
- if(!button?.animate||r.id===1||r.id===20||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
+ if(!button?.animate)return 0;
+ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(r.id===1||r.id===20)return 1050;
+ if(r.id===38||r.id===39)return paintAnswer(r);
  const box=$('.answerSlot');
- const groupTime=[15,33,35].includes(r.id)?showGroups(r):0;
- if(r.id===4)popBalloon(button);
+ const groupTime=[15,33,35].includes(r.id)?showGroups(r,reduce):0;
+ if(r.id===4&&!reduce)popBalloon(button);
  if(box){
   const src=button.getBoundingClientRect(),dest=box.getBoundingClientRect();
   const dx=src.left+src.width/2-dest.left-dest.width/2,dy=src.top+src.height/2-dest.top-dest.height/2;
   if(r.id===2)box.innerHTML=shape(r.answer);
-  else if(r.id===39)box.innerHTML=swatch(r.answer);
   else box.textContent=button.textContent.trim();
   box.classList.add('solved');
-  box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.8)',background:'#fffdf5',color:'#18274a'},
-   {transform:'scale(1.14)',offset:.72},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
-  return groupTime||(r.id===4?530:430)
+  if(!reduce)box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.8)',background:'#fffdf5',color:'#18274a'},
+   {transform:'scale(1.14)',offset:.72},{transform:'scale(1)'}],{duration:r.id===4?700:450,easing:'ease-out'});
+  return groupTime||(r.id===4?1900:1450)
  }
- const target=({0:'.orchard',3:'.baskets',12:'.here',22:'.cashTray',24:'.cashTray',25:'.cashTray'})[r.id];
+ const target=({0:'.basket',3:'.baskets',12:'.here',22:'.cashTray',24:'.cashTray',25:'.cashTray'})[r.id];
  const element=(target&&$(target))||button;
  element.classList.add('correctPick');
- element.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:290});
- return groupTime||340
+ if(!reduce&&r.id!==0)element.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:440});
+ return groupTime||1200
 }
 function answerNow(v,button){
  const r=kid.round;
@@ -598,10 +608,24 @@ function answerNow(v,button){
  function celebrate(){
  sounds.effect(grand?'triumph':'win');
  const confetti=Array.from({length:grand?86:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
- main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel(),reward):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${reward}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel(),reward):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+fmt(kid.stars)+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${reward}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
  window.scrollTo(0,0);
- if(n===4)page='finish';
- timer=setTimeout(()=>{if(n<4)show('round');else locked=false},2300)
+ if(n<4){timer=setTimeout(()=>show('round'),2300);return}
+ page='finish';
+ // Put the spotlight after the confetti, then restore the round summary.
+ const panel=main.querySelector?.('.panel');
+ if(panel)panel.inert=true;
+ timer=setTimeout(()=>{
+  const spotlight=document.createElement('div');
+  spotlight.className='spotlight';
+  spotlight.setAttribute('role','status');
+  spotlight.innerHTML=reward;
+  main.appendChild(spotlight);
+  timer=setTimeout(()=>{
+   spotlight.remove();locked=false;
+   if(panel)panel.inert=false
+  },3000)
+ },2200)
  }
 }
 setInterval(trackTime,5000);
