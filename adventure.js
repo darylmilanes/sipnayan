@@ -54,8 +54,8 @@ function record(r){
 }
 const foods=['🥭 mango','🍌 banana','🍍 pineapple','🥥 coconut','🥖 bread roll','🍚 rice bowl','🍢 barbecue stick','🥚 egg','🌽 ear of corn','🍠 sweet potato','🧃 juice box','✏️ pencil','📓 notebook'];
 const pesos=[1,5,10,20,50,100,200,500,1000];
-const paints=['red','yellow','blue','orange','green','purple'];
-const inks=['#df303d','#ffdc20','#2568db','#ff8621','#179755','#8a45cf'];
+const paints=['red','yellow','blue','orange','green','purple','white','pink','light blue'];
+const inks=['#df303d','#ffdc20','#2568db','#ff8621','#179755','#8a45cf','#ffffff','#ff99c8','#85dafa'];
 function swatch(i){return '<span class="swatch" role="img" aria-label="'+paints[i]+'" style="background:'+inks[i]+'"></span>'}
 function makeExtra(id,n,L){
  const max=[5,10,15,20][L],pick=a=>a[rand(a.length)];
@@ -108,7 +108,7 @@ function makeExtra(id,n,L){
   break
  }
  case 32:
-  b=pick([2,4,3,6].slice(0,L+1));a=1+rand(b-1);q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count yellow pieces first. Then count all equal pieces.';break;
+  b=pick([2,4,3,6].slice(0,Math.max(3,L+1)));a=1+rand(b-1);q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count yellow pieces first. Then count all equal pieces.';break;
  case 33:case 34:case 35:
   a=2+rand(L+2);b=1+rand(L+3);
   q=id===33?`Share ${a*b} bananas among ${a} friends. How many each?`:id===34?`${a} groups of ${b}. How many in all?`:`${a*b} ÷ ${a} = ?`;
@@ -122,10 +122,10 @@ function makeExtra(id,n,L){
   hint=['Think of a ripe tomato.','Think of a ripe banana.','Think of a clear sky.','Think of a carrot.','Think of a leaf.','Think of an eggplant.'][answer];break
  }
  case 39:{
-  const recipes=[[0,1,3],[1,2,4],[0,2,5]];
-  const recipe=recipes[(n+L)%3];data=mix(recipe.slice(0,2));answer=recipe[2];
-  options=mix([3,4,5]);q='Mix these paints. What color do you get?';
-  hint=['Think of a pumpkin.','Think of grass.','Think of grapes.'][answer-3];break
+  const recipes=[[0,1,3],[1,2,4],[0,2,5],[0,6,7],[2,6,8]];
+  const recipe=pick(recipes);data=mix(recipe.slice(0,2));answer=recipe[2];
+  options=mix([answer,...mix([3,4,5,7,8].filter(v=>v!==answer)).slice(0,2)]);q='Mix these paints. What color do you get?';
+  hint=['Think of a pumpkin.','Think of grass.','Think of grapes.','','White makes red lighter.','White makes blue lighter.'][answer-3];break
  }
  case 37:
   const target=new Date().getMonth()===11?'⭐':'🌸';
@@ -153,7 +153,7 @@ function picture(r){
  case 34:return `<div class="fruit">${('<div>'+'🍍'.repeat(b)+'</div>').repeat(a)}</div>`;
  case 36:return cottage(r.n);
  case 38:return '🖌️';
- case 39:return swatch(a)+' + '+swatch(b)+' = ?';
+ case 39:return swatch(a)+' + '+swatch(b)+' = '+slot;
  case 37:return typeof a==='string'?'<div class="group">'+r.data.map(x=>'<i>'+x+'</i>').join('')+'</div>':group(a,new Date().getMonth()===11?'⭐':'🌸');
  default:return esc(r.board)
  }
@@ -165,14 +165,31 @@ function extraView(r){
  let choices=grid(r.options.map(v=>btn('ans'+v,r.labels.length?esc(r.labels[v]):r.unit==='₱'?'₱'+v:v+r.unit,'pick')).join(''));
  if(r.id===38||r.id===39)choices=grid(r.options.map(v=>btn('ans'+v,swatch(v)+(r.id===39?'<br>'+paints[v]:''),'paint')).join(''));
  if(r.id===22)choices=grid(pesos.slice(0,5).map(v=>btn('pay'+v,(v>=20?'💵':'🪙')+' ₱'+v,'pick')).join('')+btn('empty','Clear','pink'))+btn('check','Pay','mint wide');
- return `<section class="panel"><h2>${esc(r.q)}</h2><div class="board scene">${picture(r)||extra[r.id-21][0]}</div>${r.miss?'<p>💡 '+esc(r.hint)+'</p>':''}${choices}</section>`
+ return `<section class="panel"><h2>${r.id===35?esc(r.q).replace('?',slot):esc(r.q)}</h2><div class="board scene">${picture(r)||extra[r.id-21][0]}</div>${r.miss?'<p>💡 '+esc(r.hint)+'</p>':''}${choices}</section>`
 }
-const hats=['','🧢','🎀','👑','🎓'];
-const decor=['','🪴','🪁','🎐','🏮','🎄'];
-const stickers=['🥭','🐚','🚐','🥥','🌺','🦋','🦜','🐬','🌈','🏆'];
-function dressed(){
- return `<div class="dress">${pet(kid.avatar)}<span>${hats[kid.hat||0]}</span></div>`
+const stickers=['🥭','🐚','🚐','🥥','🌺','🦋','🦜','🐬','🌈','🏆',
+ '🐢','🦀','🐳','🦑','🐡','🐠','🪸','🦭','🐙','🐧',
+ '🌴','🍍','🍉','🍌','🌻','🌵','🪷','🍓','🍒','🥑',
+ '🐒','🐣','🐼','🐝','🦊','🐯','🐘','🐶','🐱','🐰',
+ '🪁','🚀','🎡','🍦','🎨','🎸','🛸','👑','💎','🌟'];
+function album(child){
+ if(!Array.isArray(child.stamps))child.stamps=stickers.map((_,i)=>+(i<10&&child.stars>=5*(i+1)));
+ return child.stamps
 }
+function award(){
+ const book=album(kid),ids=stickers.map((_,i)=>i),missing=ids.filter(i=>!book[i]);
+ const pool=missing.length?missing:ids,index=pool[rand(pool.length)];
+ book[index]=(book[index]||0)+1;
+ kid.latest=index;
+ return `<div class="prize"><span>${stickers[index]}</span><b>${book[index]===1?'New sticker!':'Sticker × '+book[index]}</b><small>${book.filter(Boolean).length} of ${stickers.length} collected</small></div>`
+}
+function collection(){
+ const book=album(kid),count=book.filter(Boolean).length;
+ return `<h2>Sticker collection</h2><section class="panel"><b>${count} of ${stickers.length} collected</b>
+ <p>Finish five questions to earn a surprise sticker!</p>
+ <div class="album">${stickers.map((s,i)=>book[i]?`<div class="stamp ${i===kid.latest?'latest':''}">${s}${book[i]>1?'<small>×'+book[i]+'</small>':''}</div>`:'<div class="stamp blank">?</div>').join('')}</div></section>`
+}
+function dressed(){return pet(kid.avatar)}
 // First unfinished activity plus completed and previously started activities.
 function nextLevel(){return route.find(id=>!kid.done.includes(id))}
 function available(id){
@@ -194,15 +211,6 @@ function visit(i){
  const open=ids.filter(available),focus=focusId();
  if(!open.length)return;
  popup(`<div class="land land${i}">${pet(guides[i],done?'yay':'')}<h2>${icon} ${name}</h2><p>${done?'You helped '+names[guides[i]]+' finish this trail!':story}</p></div>${open.map(id=>btn('start'+id,(kid.done.includes(id)?'⭐ ':'▶ ')+titles()[id],focus===id?'wide gold':'wide pick')).join('')}`)
-}
-function world(){
- const shelf=(items,key,price)=>grid(items.map((x,i)=>kid.stars>=i*price?btn(key+i,(x||'None')+((kid[key]||0)===i?' ✓':''),'pick'):`<span>🔒 ${i*price} ⭐</span>`).join(''));
- return `<h2>My little world</h2><section class="panel">${dressed()}${btn('wave','Say hi to '+names[kid.avatar],'wide mint')}
- <h2>Dress up</h2>${shelf(hats,'hat',5)}
- <h2>My bamboo house</h2><div class="big">${cottage(5)}${decor[kid.room||0]}</div>${shelf(decor,'room',4)}
- <h2>My garden</h2><p class="big">${['🌱','🌿','🌷','🌻','🌳','🥭'].slice(0,1+(kid.growth||0)).join('')}</p>
- ${btn('water','💧 Water the garden','wide blue')}<p>Earn 5 stars for each growth step.</p>
- <h2>Sticker book</h2><div class="big">${stickers.map((x,i)=>kid.stars>=5*(i+1)?x:'🔒').join(' ')}</div></section>`
 }
 function trackTime(){
  if(!kid||document.hidden||page!=='round'||locked||modal.open||Date.now()-lastTouch>90000)return;
@@ -264,6 +272,9 @@ function parseBackup(str){
    k.log.push([time,id,help,tries])
   }
   if(p.day?.date===dateKey()&&int(p.day.id,route.length-1))k.day={date:p.day.date,id:p.day.id,done:!!p.day.done};
+  if(Array.isArray(p.stamps))k.stamps=stickers.map((_,i)=>int(p.stamps[i],1e9)?p.stamps[i]:0);
+  if(int(p.latest,stickers.length-1))k.latest=p.latest;
+  album(k);
   k.opened=Array.isArray(p.opened)?p.opened.filter(i=>int(i,route.length-1)):[];return k
  })
 }
@@ -297,13 +308,6 @@ function action2(act,num){
  else if(act.startsWith('zone'))visit(num);
  else if(act.startsWith('pay')||act==='empty'){
   const r=kid.round;r.picked=act==='empty'?0:Math.min(999,r.picked+num);save();show('round')
- }
- else if(act.startsWith('hat')||act.startsWith('room')){kid[act.startsWith('hat')?'hat':'room']=num;save();show()}
- else if(act==='wave')popup(pet(kid.avatar,'yay')+'<p>'+['Let’s count together!','Let’s find a pattern!','Slow and steady!'][kid.avatar]+'</p>'+btn('resume','Play together','wide mint'));
- else if(act==='water'){
-  const g=kid.growth||0;
-  if(g>=5||kid.stars<(g+1)*5)toast(g>=5?'Your mango tree is ready!':'Earn more stars first.');
-  else{kid.growth=g+1;save();show();toast('Your garden grew!')}
  }
  else if(act==='hint'){
   const r=kid.round;r.help=true;save();popup('<p>💡 '+esc(r.id>=21?r.hint:lesson(r)[2])+'</p>')

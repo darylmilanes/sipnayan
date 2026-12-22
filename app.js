@@ -4,7 +4,7 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=db.release!=='2.2';db.release='2.2';
+const upgrading=db.release!=='2.3';db.release='2.3';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -13,6 +13,7 @@ for(const child of db.kids){
   const prior=route.find(i=>i<38&&!child.done.includes(i));
   if(prior!==undefined&&!child.opened.includes(prior))child.opened.push(prior)
  }
+ album(child);
  const r=child.round;
  if(r?.id===3&&r.options.length!==1){r.a=3;r.b=1;r.answer=2;r.options=[2]}
 }
@@ -62,7 +63,7 @@ function show(next=page){
 }
 function view(){
  if(page==='map')return journey();
- if(page==='world')return world();
+ if(page==='collection')return collection();
  const hero=`<div class="hero">${kid?dressed():pet(0)}</div>`;
  if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2 id="welcome">Hi, I’m ${names[avatar]}!</h2><p>Pick a friend</p>
  <div class="row small">${names.map((n,i)=>btn('avatar'+i,pet(i)+n,i===avatar?'selected':'pick')).join('')}</div>
@@ -81,7 +82,7 @@ function view(){
  if(page==='finish')return '<h2>'+'Round complete!'+'</h2>'+btn('home','Home','gold');
  const title=`<h2>${sections()[pages.indexOf(page)]}</h2>`;
  if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
- if(page==='rewards')return title+btn('world','🏡 My little world','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
+ if(page==='rewards')return title+btn('collection','✨ Sticker collection','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
  return journey()
 }
 const rand=n=>Math.floor(Math.random()*n);
@@ -101,7 +102,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.2</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.3</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -202,7 +203,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.2');
+  const cache=await caches.open('sipnayan-2.3');
   await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -210,20 +211,45 @@ async function refresh(){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('Offline setup unavailable'));
 if(failed)toast('Storage unavailable');
 const shape=x=>`<span role="img" aria-label="${shapes[x]}" class="shape s${x}"></span>`;
-const shapes=['circle','square','triangle','teardrop'];
+const slot='<span class="answerSlot">?</span>';
+const shapes=['circle','square','triangle','teardrop','rectangle'];
 const group=(n,s)=>`<div class="group">${'<i>'.concat(s,'</i>').repeat(n)}</div>`;
 const guide=id=>guides[zone(id)];
-function question(id,n=0,render=true){
+// Compare the actual task, ignoring shuffled choices and mutable play state.
+function itemKey(r){
+ const {id,a,b,answer,operation,seq,q,data,board}=r;
+ if([0,1,5,6,15].includes(id))return String(a);
+ if([2,20].includes(id))return seq.join(',');
+ if([3,8].includes(id))return [a,b].sort((x,y)=>x-y).join(',');
+ if([7,37,38,39].includes(id))return String(answer);
+ if(id===13)return a+':'+r.n%2;
+ if(id===27||id===32)return data.join(',');
+ if(id===23||id===22||id===24||id===25)return (q+' '+board).match(/\d+/g).join(',');
+ if(id>=21)return q+'|'+board;
+ return [a,operation,b].join(':')
+}
+function question(id,n=0,render=true,seen=[]){
  if(!n){kid.opened??=[];if(!kid.opened.includes(id))kid.opened.push(id)}
- const level=difficulty(id),max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
- if(id>=21){kid.round=makeExtra(id,n,level);save();if(render)show('round');return}
+ const level=difficulty(id);
+ let r,key;
+ do{
+  r=generateItem(id,n,level);
+  key=itemKey(r)
+ }while(seen.includes(key));
+ r.seen=[...seen,key];
+ kid.round=r;
+ save();if(render)show('round')
+}
+function generateItem(id,n,level){
+ const max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
+ if(id>=21)return makeExtra(id,n,level)
  let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
  if(id===3){
-  answer=2+rand(level+2);
+  answer=2+rand(Math.max(3,level+2));
   const shift=(rand(2)?1:-1)*(1+rand(answer-1));
   a=answer+shift;b=answer-shift;options=[answer]
  }else if(id===2||id===7){
-  const pool=mix([0,1,2,3]);
+  const pool=mix([0,1,2,3,4]);
   const pattern=level<2?[0,1]:level===2?[0,0,1]:[0,1,2];
   seq=Array.from({length:5},(_,j)=>pool[pattern[j%pattern.length]]);
   answer=id===2?pool[pattern[5%pattern.length]]:pool[0];
@@ -252,7 +278,7 @@ function question(id,n=0,render=true){
   a=10+rand(Math.min(99,Math.max(19,limit))-9);
   answer=n%2?a%10:Math.floor(a/10)
  }else if(id===14){
-  b=[2,5,10][rand(level?3:1)];a=b*rand(level?6:2);answer=a+4*b;options=mix([answer,...mix([a+2*b,a+3*b,a+5*b,a+6*b]).slice(0,count-1)])
+  b=[2,5,10][rand(level?3:1)];a=b*rand(6);answer=a+4*b;options=mix([answer,...mix([a+2*b,a+3*b,a+5*b,a+6*b]).slice(0,count-1)])
  }else if(id===15){
   a=rand(limit+1);answer=a%2;options=[0,1]
  }else if(id===16){
@@ -267,32 +293,31 @@ function question(id,n=0,render=true){
   const pool=Array.from({length:ceiling+1},(_,i)=>i).filter(v=>v!==answer&&Math.abs(v-answer)<=5&&(operation||v||id===13));
   options=mix([answer,...mix(pool).slice(0,count-1)])
  }
- kid.round={id,n,a,b,answer,operation,options,seq,picked:0,miss:0,stage:0,pos:a,net:[]};
- save();if(render)show('round')
+ return {id,n,a,b,answer,operation,options,seq,picked:0,miss:0,stage:0,pos:a,net:[]};
 }
 function lesson(r){
  const {id,n,a,b,operation:op,stage,pos,seq,picked}=r,add=op==='+';
- const sum=`${a} ${op} ${b} = ?`;
+ const sum=`${a} ${op} ${b} = ${slot}`;
  const countTip='Count each item once.';
  const mathTip=add?'Count forward from the first number.':'Count back from the first number.';
  switch(id){
  case 0:return [`Pick ${numberWords[a]} ${a===1?'mango':'mangoes'}.`,mangoBasket(picked),'Use + to pick one or − to put one back.'];
  case 1:return ['Catch the missing number.','','Count one step after the first number.'];
  case 5:return ['Find the number.',numberWords[a],'Say the word, then choose its digit.'];
- case 2:return ['What comes next?',seq.map(shape).join(' ')+' ?','Find the part that repeats.'];
+ case 2:return ['What comes next?',seq.map(shape).join(' ')+' '+slot,'Find the part that repeats.'];
  case 3:return ['Balance the baskets.','','Move a banana from the bigger group to the smaller group.'];
  case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
  case 6:return ['How many coconuts?',group(a,'🥥'),countTip];
- case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.'][r.answer]];
- case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　?</div>`,'Take the known part away from the total.'];
+ case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.','Look for two long sides and two short sides.'][r.answer]];
+ case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　${slot}</div>`,'Take the known part away from the total.'];
  case 12:{
   const start=Math.max(0,Math.min(94,pos-3));
   return [`Start at ${a}. Move ${b} steps ${add?'right':'left'}.`,`<div class="track">${Array.from({length:7},(_,i)=>`<span class="${start+i===pos?'here':''}">${start+i}</span>`).join('')}</div>`,'Each tap moves one space.']
  }
  case 13:return [`Which digit is in the ${n%2?'ones':'tens'} place?`,a,'Read from the right. Ones come first, then tens.'];
- case 14:return [`Count by ${b}s. What comes next?`,[a,a+b,a+2*b,a+3*b,'?'].join(' · '),`Add ${b} to the last number.`];
+ case 14:return [`Count by ${b}s. What comes next?`,[a,a+b,a+2*b,a+3*b,slot].join(' · '),`Add ${b} to the last number.`];
  case 15:return ['Odd or even?',a,'Can you make pairs without leaving one out?'];
- case 16:return ['Choose the sign.',`${a} □ ${b}`,'The open side faces the bigger number. Use = for a tie.'];
+ case 16:return ['Choose the sign.',`${a} ${slot} ${b}`,'The open side faces the bigger number. Use = for a tie.'];
  case 17:{
   const ones=add?a%10+b:a%10,tens=Math.floor(a/10);
   const bars=tens+(stage?(add?1:-1):0),dots=ones+(stage?(add?-10:10):0);
@@ -365,9 +390,9 @@ function drop(e){
  }
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,drop);
-function unlockScene(stop,next){
+function unlockScene(stop,next,reward){
  const end=next===undefined,place=end?null:places[zone(next)];
- return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p><div class="parade">${[0,1,2].map(i=>pet(i,'yay')).join('')}</div>
+ return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p>${reward}<div class="parade">${[0,1,2].map(i=>pet(i,'yay')).join('')}</div>
  <div class="reveal land${end?5:zone(next)}"><b>${end?'All adventures complete!':'New adventure unlocked!'}</b><div class="postcard">${end?'🏅':place[0]}</div><h2>${end?'Island champion':place[1]}</h2><p>${end?'You finished every trail in Sipnayan!':place[2]}</p></div>
  ${end?btn('map','See my map','wide gold'):btn('start'+next,'Explore '+place[1]+' →','wide gold')}</section>`
 }
@@ -406,7 +431,27 @@ function retry(){
  sounds.effect('low');
  kid.round.help=true;kid.round.miss++;save();show('round')
 }
-function answerNow(v){
+function confirmChoice(r,button){
+ if(!button?.animate||r.id===1||r.id===20||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
+ const box=$('.answerSlot');
+ if(box){
+  const src=button.getBoundingClientRect(),dest=box.getBoundingClientRect();
+  const dx=src.left+src.width/2-dest.left-dest.width/2,dy=src.top+src.height/2-dest.top-dest.height/2;
+  if(r.id===2)box.innerHTML=shape(r.answer);
+  else if(r.id===39)box.innerHTML=swatch(r.answer);
+  else box.textContent=button.textContent.trim();
+  box.classList.add('solved');
+  box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.8)',background:'#fffdf5',color:'#18274a'},
+   {transform:'scale(1.14)',offset:.72},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
+  return 430
+ }
+ const target=({0:'.orchard',3:'.baskets',12:'.here',22:'.scene'})[r.id];
+ const element=(target&&$(target))||button;
+ element.classList.add('correctPick');
+ element.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:290});
+ return 340
+}
+function answerNow(v,button){
  const r=kid.round;
  if(locked||!r)return;
  if(v!==r.answer)return retry();
@@ -417,20 +462,27 @@ function answerNow(v){
    sounds.effect('tap');return
   }
  }
- locked=true;kid.stars++;record(r);
+ locked=true;
+ const wait=confirmChoice(r,button);
+ album(kid);kid.stars++;record(r);
  const {id,n}=r;
  kid.round=null;
  const fresh=n===4&&!kid.done.includes(id);
  if(fresh)kid.done.push(id);
  const stop=places[zone(id)],cleared=n===4&&stop[3].every(i=>kid.done.includes(i));
  const grand=fresh&&cleared;
- if(n<4)question(id,n+1,false);else save();
+ const reward=n===4?award():'';
+ if(n<4)question(id,n+1,false,r.seen||[itemKey(r)]);else save();
+ if(wait){timer=setTimeout(celebrate,wait);return}
+ celebrate();
+ function celebrate(){
  sounds.effect(grand?'triumph':'win');
  const confetti=Array.from({length:grand?86:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
- main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel()):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${kid.stars%5===0&&kid.stars<=50?'<p>New sticker! '+stickers[kid.stars/5-1]+'</p>':''}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel(),reward):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${reward}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
  window.scrollTo(0,0);
  if(n===4)page='finish';
  timer=setTimeout(()=>{if(n<4)show('round');else locked=false},2300)
+ }
 }
 setInterval(trackTime,5000);
 show();
