@@ -233,7 +233,7 @@ function award(){
 }
 function collection(){
  const book=album(kid),count=book.filter(Boolean).length;
- return `<h2>Sticker collection</h2>${completeSet()?btn('studio','✨ Make a sticker scene','wide gold'):''}<section class="panel"><b>${count} of ${stickers.length} collected</b>
+ return `<h2>Sticker collection</h2>${completeSet()?btn('studio','✨ Sticker scenes','wide gold'):''}<section class="panel"><b>${count} of ${stickers.length} collected</b>
  <p>Finish five questions to earn a surprise sticker!</p>
  <div class="album">${stickers.map((s,i)=>book[i]?`<div class="stamp ${i===kid.latest?'latest':''}">${s}${book[i]>1?'<small>×'+fmt(book[i])+'</small>':''}</div>`:'<div class="stamp blank">?</div>').join('')}</div></section>`
 }
@@ -357,49 +357,133 @@ function quickPlay(){
  }
 }
 function finishButtons(id,quick){
- if(completeSet())return btn('studio','✨ Make a sticker scene','gold wide');
+ if(completeSet())return btn('studio','✨ Sticker scenes','gold wide');
  if(quick)return '<p>Get ready for the next game!</p>';
  const next=nextLevel();
  return (next===undefined?btn('shuffle','🎲 Quick Play','gold'):btn('start'+next,'Next · '+titles()[next],'mint'))+btn('start'+id,'Play again','gold')
 }
-const scenes=['Beach','Garden','Night sky'];
-let chosen=-1,resetGate=null;
-function studio(){
- const art=kid.art??={theme:0,tiles:[]};
- return `<h2>My sticker scene</h2><p>Tap a sticker, then tap a spot. Tap a placed sticker to put it back.</p>
- <div class="row">${scenes.map((s,i)=>btn('theme'+i,s,i===art.theme?'gold':'pick')).join('')}</div>
- <div class="canvas scene${art.theme}">${Array.from({length:16},(_,i)=>{
-  const x=art.tiles[i];
-  return `<button data-a="spot${i}" aria-label="${stickers[x]||'Empty spot'} ${i+1}">${stickers[x]||'·'}</button>`
- }).join('')}</div>
- <div class="tray">${stickers.map((s,i)=>art.tiles.includes(i)?'':btn('stamp'+i,s,i===chosen?'gold':'pick')).join('')}</div>
- ${btn('display','Show my scene','wide mint')}`
+// [sticker index, center x %, center y %] on the square artwork.
+const pictures=[
+ ['Space Treasure',[[41,22,32],[49,48,16],[46,75,36],[47,43,69],[48,84,68]]],
+ ['Island Day',[[40,59,18],[20,19,42],[3,30,77],[11,76,68],[1,54,87]]],
+ ['Coral Reef',[[10,33,22],[14,69,30],[15,48,49],[13,22,62],[16,71,76]]],
+ ['Polar Bay',[[12,22,43],[19,81,36],[7,52,53],[17,78,81],[18,27,77]]],
+ ['Fruit Stand',[[0,23,53],[21,51,48],[23,78,54],[22,37,82],[29,68,84]]],
+ ['Garden Friends',[[5,30,24],[33,72,20],[26,69,45],[4,22,72],[24,79,76]]],
+ ['Jungle Walk',[[6,25,20],[30,76,28],[32,28,55],[36,61,60],[35,40,81]]],
+ ['Backyard Buddies',[[34,29,45],[31,61,46],[37,77,72],[38,43,74],[39,16,75]]],
+ ['Town Fair',[[8,47,16],[42,23,46],[45,58,51],[43,82,66],[2,36,84]]],
+ ['Art Studio',[[44,84,39],[25,28,44],[9,52,61],[27,24,77],[28,74,82]]]
+];
+let chosen=-1,resetGate=null,sceneIndex=-1,order=[],grab=null;
+const matched=i=>kid.pictures?.[i]||[];
+const solved=i=>matched(i).length===5;
+const albumComplete=()=>pictures.every((_,i)=>solved(i));
+function openPicture(i){
+ sceneIndex=i;chosen=-1;
+ order=mix(pictures[i][1].map(([v])=>v));
+ show('studio');window.scrollTo(0,0)
 }
+function pictureBoard(i){
+ const [name,items]=pictures[i];
+ return `<div class="pictureBoard" style="background-image:url('scenes/${i}.webp')" role="group" aria-label="${name}">${items.map(([v,x,y])=>{
+ const done=matched(i).includes(v);
+ return `<button class="outline ${done?'placed':''}" data-a="spot${v}" data-piece="${v}" style="left:${x}%;top:${y}%" aria-label="${stickers[v]} ${done?'matched':'outline'}" ${done?'disabled':''}>${done?stickers[v]:'<canvas width="160" height="160"></canvas>'}</button>`
+ }).join('')}</div>`
+}
+// Make a hollow silhouette from the same device emoji used for the sticker.
+// The light fill and two contrasting edges keep it visible over busy artwork.
+function drawOutlines(){
+ for(const canvas of document.querySelectorAll('.outline canvas')){
+  const v=Number(canvas.parentElement.dataset.piece);
+  const mask=document.createElement('canvas');mask.width=mask.height=160;
+  const pen=mask.getContext('2d'),ctx=canvas.getContext('2d');
+  pen.font='114px system-ui';pen.textAlign='center';pen.textBaseline='middle';
+  pen.fillText(stickers[v],80,82);
+  for(const [width,color] of [[10,'#193154'],[6,'white']]){
+   pen.globalCompositeOperation='source-in';pen.fillStyle=color;pen.fillRect(0,0,160,160);
+   for(let k=0;k<24;k++){
+    const angle=k*Math.PI/12;ctx.drawImage(mask,Math.cos(angle)*width,Math.sin(angle)*width)
+   }
+  }
+  ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=.66;ctx.drawImage(mask,0,0)
+ }
+}
+function studio(){
+ if(sceneIndex<0)return `<h2>Sticker scenes</h2><p>Choose a picture. Match five stickers!</p>
+ ${grid(pictures.map(([name],i)=>`<button class="previewPic" data-a="theme${i}"><img src="scenes/${i}.webp" alt="">${name}<small>${solved(i)?'⭐ Complete':matched(i).length+' / 5'}</small></button>`).join(''))}
+ ${kid.art?.tiles?.some(v=>v!=null)?btn('legacy','View my original scene','wide pick'):''}
+ ${albumComplete()?btn('display','See my achievement','wide gold'):''}`;
+ const i=sceneIndex,done=solved(i),filled=matched(i);
+ return `<h2>${pictures[i][0]} · ${filled.length}/5</h2>
+ <p>${done?'You finished the picture!':'Drag a sticker to its outline, or tap both.'}</p>
+ ${pictureBoard(i)}
+ ${done?btn(albumComplete()?'display':'another',albumComplete()?'🏆 All scenes complete!':'Next picture →','wide gold'):
+ '<div class="pieceRack">'+order.map(v=>filled.includes(v)?'<span>✓</span>':btn('stamp'+v,stickers[v],'piece')).join('')+'</div>'}
+ ${btn('studio','All scenes','wide mint')}`
+}
+function selectPiece(v){
+ chosen=v;
+ for(const el of document.querySelectorAll('.piece'))el.classList.toggle('chosenPiece',el.dataset.a==='stamp'+v)
+}
+function placePiece(v,target){
+ const i=sceneIndex;
+ if(i<0||page!=='studio'||!pictures[i][1].some(([id])=>id===target)||matched(i).includes(target))return;
+ if(v!==target){sounds.effect('low');toast(v<0?'Pick a sticker first.':'Try another outline.');return}
+ ((kid.pictures??={})[i]??=[]).push(v);
+ chosen=-1;save();show();
+ const placed=$('.placed[data-piece="'+v+'"]');
+ placed?.classList.add('snapIn');
+ sounds.effect(solved(i)?'triumph':'win')
+}
+document.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.piece');
+ if(!el||!e.isPrimary||e.button!==0||grab)return;
+ el.setPointerCapture(e.pointerId);
+ grab={el,id:e.pointerId,v:Number(el.dataset.a.slice(5)),x:e.clientX,y:e.clientY}
+});
+document.addEventListener('pointermove',e=>{
+ if(!grab||grab.id!==e.pointerId)return;
+ const g=grab;
+ if(!g.ghost&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)return;
+ if(!g.ghost){
+  selectPiece(g.v);g.ghost=document.createElement('span');g.ghost.className='dragPiece';
+  g.ghost.textContent=stickers[g.v];document.body.appendChild(g.ghost)
+ }
+ g.ghost.style.left=e.clientX+'px';g.ghost.style.top=e.clientY+'px'
+});
+function dropPiece(e){
+ if(!grab||grab.id!==e.pointerId)return;
+ const g=grab;grab=null;
+ if(!g.ghost)return;
+ g.ghost.remove();
+ if(!g.el.isConnected)return;
+ g.el.onclick=event=>event.stopPropagation();setTimeout(()=>g.el.onclick=null,400);
+ if(e.type!=='pointerup')return;
+ const hole=document.elementFromPoint(e.clientX,e.clientY)?.closest('.outline');
+ if(hole)placePiece(g.v,Number(hole.dataset.piece))
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,dropPiece);
 function finale(){
- const art=kid.art;
- return `<h2>🏆 Island champion!</h2><p>${esc(kid.name)} · ${stickers.length} stickers collected</p>
- <div class="canvas exhibit scene${art.theme}">${Array.from({length:16},(_,i)=>'<span style="--i:'+i+'">'+(stickers[art.tiles[i]]||'')+'</span>').join('')}</div>
- <p>Your scene is saved on this device.</p>
- ${btn('studio','Keep decorating','wide mint')+btn('shuffle','🎲 Quick Play','wide gold')+btn('parentReset','Start over with a parent','wide pick')}`
+ return `<h2>🏆 Sticker champion!</h2><p>${esc(kid.name)} · 10 pictures · 50 stickers</p>
+ ${pictureBoard(sceneIndex<0?0:sceneIndex)}
+ ${btn('studio','See my pictures','wide mint')+btn('shuffle','🎲 Quick Play','wide gold')+btn('parentReset','Start over with a parent','wide pick')}`
 }
 function studioAction(act,num){
  if(act==='shuffle'){quickPlay();return true}
  if(!completeSet())return false;
- if(act==='studio'){chosen=-1;show('studio');return true}
+ if(act==='studio'){sceneIndex=-1;chosen=-1;show('studio');window.scrollTo(0,0);return true}
  if(page==='studio'){
-  const art=kid.art,y=$('.tray').scrollTop;
-  if(act.startsWith('theme'))art.theme=num;
-  else if(act.startsWith('stamp'))chosen=chosen===num?-1:num;
-  else if(act.startsWith('spot')){
-   if(chosen===-1&&art.tiles[num]==null){toast('Pick a sticker first.');return true}
-   art.tiles[num]=chosen===-1?null:chosen;chosen=-1
-  }else if(act==='display'){
-   if(!art.tiles.some(v=>v!=null)){toast('Place a sticker first.');return true}
-   save();sounds.effect('triumph');show('finale');return true
-  }else return false;
-  save();show();$('.tray').scrollTop=y;return true
+  if(act.startsWith('theme')&&pictures[num])openPicture(num);
+  else if(act.startsWith('stamp'))selectPiece(chosen===num?-1:num);
+  else if(act.startsWith('spot'))placePiece(chosen,num);
+  else if(act==='another')openPicture(pictures.findIndex((_,i)=>!solved(i)));
+  else if(act==='display'&&albumComplete()){sounds.effect('triumph');show('finale')}
+  else if(act==='legacy'&&kid.art)popup('<div class="canvas exhibit scene'+kid.art.theme+'">'+Array.from({length:16},(_,i)=>'<span>'+(stickers[kid.art.tiles[i]]||'')+'</span>').join('')+'</div>');
+  else return false;
+  return true
  }
- if(page!=='finale')return false;
+ if(page!=='finale'||!albumComplete())return false;
  if(act==='parentReset'){
   const a=21+rand(20),b=12+rand(12);resetGate=a+b;
   popup('<h2>For parents</h2><p>'+a+' + '+b+' = ?</p>'+grid(mix([resetGate,resetGate-2,resetGate+3,resetGate+5]).map(v=>btn('verify'+v,v,'pick')).join('')));return true
@@ -419,6 +503,11 @@ function studioAction(act,num){
  return false
 }
 function restoreLearning(p,k){
+ k.pictures={};
+ pictures.forEach(([,items],i)=>{
+  const ids=p.pictures?.[i];
+  if(Array.isArray(ids))k.pictures[i]=items.map(([v])=>v).filter(v=>ids.includes(v))
+ });
  k.history={};
  for(const id of route){
   const h=p.history?.[id];if(!h)continue;

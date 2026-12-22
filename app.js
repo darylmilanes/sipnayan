@@ -4,7 +4,7 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=!['2.3','2.4','2.5','2.6'].includes(db.release);db.release='2.6';
+const upgrading=!['2.3','2.4','2.5','2.6','2.7'].includes(db.release);db.release='2.7';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -111,6 +111,7 @@ function show(next=page){
  document.documentElement.lang='en-US';
  main.innerHTML=(kid&&page!=='new'?header():'')+view();
  window.scrollTo(0,y);
+ if(page==='studio'&&sceneIndex>=0)drawOutlines();
  if(page==='round')animateQuestion(kid.round);else lastItem=null;
 }
 function view(){
@@ -129,7 +130,7 @@ function view(){
   const id=focusId();
   return `<h1>Sipnayan</h1>${hero}<h2>Hi, I’m ${names[kid.avatar]}!</h2>
   ${btn('shuffle','🎲 Quick Play','gold wide')}
-  ${completeSet()?btn('studio','✨ My sticker scene','wide mint'):''}
+  ${completeSet()?btn('studio','✨ Sticker scenes','wide mint'):''}
   ${kid.round?btn('resume','Continue · '+titles()[id],'wide pick'):''}
   ${grid(btn('map','<i>🗺️</i>Adventure map','mint')+btn('rewards','<i>🏆</i>Rewards','blue'))}
   ${btn('friends','🐾 Friends','wide')}`
@@ -158,7 +159,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.6</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.7</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -264,8 +265,8 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.6');
-  await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
+  const cache=await caches.open('sipnayan-2.7');
+  await cache.addAll([...Array.from({length:10},(_,i)=>'scenes/'+i+'.webp'),'./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
 }
