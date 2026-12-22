@@ -6,7 +6,7 @@ const extra=[
 const places=[
  ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[0,6,38,5,1,3,8,20]],
  ['🏖️','Palawan beach','Pawi needs a trail of shapes to reach the sea.',[7,39,2,14,15,16,12]],
- ['🚐','Manila streets','Help Tala get the riders to town and count their shells.',[9,10,11,19,4,13,17,18]],
+ ['<img class="miniJeep" src="jeepney.webp" alt="Jeepney">','Manila streets','Help Tala get the riders to town and count their shells.',[9,10,11,19,4,13,17,18]],
  ['🏝️','Cebu market','Kiko is shopping for a picnic. Help him pay.',[21,22,23,24,25,26]],
  ['🛖','Bohol village','Build a house with Pawi and get ready for the guests.',[36,29,30,31,27,28]],
  ['🎊','Davao festival','Tala wants everyone to get a fair share of the treats.',[32,33,34,35,37]]
@@ -63,7 +63,7 @@ function makeExtra(id,n,L){
  const food=pick(foods),m=season();
  switch(id){
  case 21:{
-  const bank=n%2===1,values=bank?pesos.slice(3,5+L*2):pesos.slice(0,4);
+  const bank=n%2===1,values=bank?pesos.slice(4,6+L*2):pesos.slice(0,4);
   const value=pick(values);answer=1+rand(L+2);
   q=`How many ₱${value} ${bank?'bills':'coins'} make ₱${value*answer}?`;
   board=bank?'💵':'🪙';hint=`Count by ${value}s until you reach the total.`;break
@@ -73,7 +73,7 @@ function makeExtra(id,n,L){
  case 23:
   q='How much for both items?';board=`${food} ₱${a} + ${pick(foods.filter(f=>f!==food))} ₱${b}`;answer=a+b;hint='Add the two prices.';unit='₱';break;
  case 24:{
-  const cash=[10,20,50,100][L];a=1+rand(cash-1);q=`Pay ₱${cash} for a ${food} that costs ₱${a}. How much change?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
+  const cash=[10,20,50,100][L];a=1+rand(cash-1);q=`${food} costs ₱${a}. The customer pays ${money(cash)}. How much change?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
  }
  case 25:
   q=`You have ₱${a+b}. You spent ₱${a} on a ${food}. Which item can you still buy?`;
@@ -145,7 +145,7 @@ function picture(r){
  const [a,b,c]=r.data;
  switch(r.id){
  case 21:return r.board+' '+r.q.split(' ')[2];
- case 22:return '👛 ₱'+r.picked;
+ case 23:return marketSum(r);
  case 27:return `<svg width="170" viewBox="0 0 160 160"><circle cx="80" cy="80" r="76" fill="white" stroke="#238478" stroke-width="5"/>${Array.from({length:12},(_,i)=>`<text text-anchor="middle" x="${80+60*Math.sin(i*Math.PI/6)}" y="${85-60*Math.cos(i*Math.PI/6)}" font-size="14">${i||12}</text>`).join('')}<path d="M80 80V48" transform="rotate(${30*a+b/2} 80 80)" stroke="#192745" stroke-width="7"/><path d="M80 80V29" transform="rotate(${6*b} 80 80)" stroke="#e34c51" stroke-width="4"/></svg>`;
  case 28:return '<div class="calendar">'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<b>'+d+'</b>').join('')+'<i></i>'.repeat(a)+Array.from({length:b},(_,i)=>`<span class="${i+1===c?'gold':''}">${i+1}</span>`).join('')+'</div>';
  case 32:return `<div class="cake">${Array.from({length:b},(_,i)=>`<i class="${i<a?'gold':'blue'}"></i>`).join('')}</div>`;
@@ -161,10 +161,29 @@ function picture(r){
 function cottage(n){
  return `<svg viewBox="0 0 200 145" width="190"><rect y="121" width="200" height="24" rx="10" fill="#8bce90"/>${['<path fill="#df993a" d="M16 63L100 6L184 63Z"/>','<rect x="67" y="63" width="66" height="66" fill="#bb753e"/>','<rect x="74" y="88" width="20" height="41" fill="#633c2c"/>','<circle cx="114" cy="85" r="11" fill="#aff4ff"/>','<rect x="66" y="127" width="36" height="8" fill="#925335"/>'].slice(0,n).join('')}</svg>`
 }
+function marketSum(r){
+ // Recover the same two prices for a saved earlier v2.3 round.
+ const lines=r.board.split(' + ').map(line=>line.split(' ₱'));
+ return `<div class="receipt">${lines.map(([item,price],i)=>`<div><span>${esc(item)}</span><b>${i?'+':''}</b><strong>₱${esc(price)}</strong></div>`).join('')}
+ <div class="total"><span>Total</span><b></b>${slot}</div></div>`
+}
+function checkout(r){
+ const giving=r.id===24,budget=r.id===25;
+ const prompt=budget?'You chose '+r.labels[0]+'. Pay the exact price.':r.q;
+ const tray=r.tray||[];
+ return `<section class="panel counter"><h2>${giving?'You’re the cashier!':'You’re shopping!'}</h2>
+ <p>${esc(prompt)}</p><div class="cashTray"><strong>${giving?'Change':'Payment'} · ₱${r.picked}</strong>
+ <div>${tray.length?tray.slice(-7).map(v=>'<span>'+money(v)+'</span>').join(' '):'Tap money below'}</div></div>
+ ${grid(pesos.slice(0,5).map(v=>btn('pay'+v,money(v),'pick')).join('')+btn('undo','↶ Undo','pink'))}
+ ${r.miss?'<p>💡 '+(r.picked>r.answer?'Too much. Take some back.':'Add a little more.')+'</p>':''}
+ ${btn('check',giving?'Give change':'Pay','wide mint')}${r.picked?btn('empty','Clear','wide pick'):''}</section>`
+}
+function money(v){return (v<=20?'🪙':'💵')+' ₱'+v}
+
 function extraView(r){
+ if(r.id===22||r.id===24||(r.id===25&&r.stage))return checkout(r);
  let choices=grid(r.options.map(v=>btn('ans'+v,r.labels.length?esc(r.labels[v]):r.unit==='₱'?'₱'+v:v+r.unit,'pick')).join(''));
  if(r.id===38||r.id===39)choices=grid(r.options.map(v=>btn('ans'+v,swatch(v)+(r.id===39?'<br>'+paints[v]:''),'paint')).join(''));
- if(r.id===22)choices=grid(pesos.slice(0,5).map(v=>btn('pay'+v,(v>=20?'💵':'🪙')+' ₱'+v,'pick')).join('')+btn('empty','Clear','pink'))+btn('check','Pay','mint wide');
  return `<section class="panel"><h2>${r.id===35?esc(r.q).replace('?',slot):esc(r.q)}</h2><div class="board scene">${picture(r)||extra[r.id-21][0]}</div>${r.miss?'<p>💡 '+esc(r.hint)+'</p>':''}${choices}</section>`
 }
 const stickers=['🥭','🐚','🚐','🥥','🌺','🦋','🦜','🐬','🌈','🏆',
@@ -306,11 +325,16 @@ function action2(act,num){
   catch{popup('<p>There is not enough space to restore these profiles.</p>')}
  }
  else if(act.startsWith('zone'))visit(num);
- else if(act.startsWith('pay')||act==='empty'){
-  const r=kid.round;r.picked=act==='empty'?0:Math.min(999,r.picked+num);save();show('round')
+ else if(act.startsWith('pay')||act==='empty'||act==='undo'){
+  const r=kid.round;
+  if(!r.tray){r.tray=[];let total=r.picked;for(const v of [50,20,10,5,1])while(total>=v){r.tray.push(v);total-=v}}
+  if(act==='empty')r.tray=[];
+  else if(act==='undo')r.tray.pop();
+  else if(r.picked+num<=999)r.tray.push(num);
+  r.picked=r.tray.reduce((sum,v)=>sum+v,0);r.miss=0;save();show('round')
  }
  else if(act==='hint'){
-  const r=kid.round;r.help=true;save();popup('<p>💡 '+esc(r.id>=21?r.hint:lesson(r)[2])+'</p>')
+  const r=kid.round;r.help=true;save();popup('<p>💡 '+esc(r.id===25&&r.stage?'Add coins to match the price.':r.id>=21?r.hint:lesson(r)[2])+'</p>')
  }
  else return false;
  return true

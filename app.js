@@ -15,6 +15,8 @@ for(const child of db.kids){
  }
  album(child);
  const r=child.round;
+ if(r?.id===21&&r.q.includes('₱20 bills')){r.q=r.q.replace('bills','coins');r.board='🪙'}
+ if(r?.id===24&&!r.tray){r.picked=0;r.tray=[]}
  if(r?.id===3&&r.options.length!==1){r.a=3;r.b=1;r.answer=2;r.options=[2]}
 }
 let kid=db.kids[db.active],page=kid?'home':'new',age=4,avatar=0,locked=false,timer,notice;
@@ -49,7 +51,7 @@ function header(){
  return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('settings','⚙️','Settings')}</header>`
 }
 const games=['Mango Mania','Catch It!','Pawi’s Path','Banana Balance','Lobo Pop'];
-const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖','🔗','📏','🧱','🦘','🧦','⚖️','🔄','💡','🚐','🎣'];
+const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖','🔗','📏','🧱','🦘','🧦','⚖️','🔄','💡','🛞','🎣'];
 const titles=()=>games.concat(['Numbers','Counting','Shapes','Compare','Addition','Subtraction','Number bonds','Number line','Place value','Skip counting','Odd or even','Compare numbers','Regrouping','Story problems','Jeepney Ride','Number Fishing'],extra.map(x=>x[1]));
 const isGame=i=>i<5||i===19||i===20||[22,23,27,32,36,37].includes(i);
 const sections=()=>['Learn','Play','Rewards','Friends'];
@@ -183,10 +185,10 @@ document.addEventListener('click',e=>{
   if((act==='addStep')!==(kid.round.operation==='+'))return retry();
   kid.round.stage=1;kid.round.miss=0;save();show('round');return
  }
- if(['left','right','trade','ride'].includes(act)){
+ if(['left','right','trade','take','resetTrade'].includes(act)){
   const r=kid.round;
   if(act==='left'||act==='right')r.pos=Math.max(0,Math.min(100,r.pos+(act==='left'?-1:1)));
-  else {r.stage=1;if(act==='ride')r.help=true}
+  else{r.stage=act==='trade'?1:act==='take'?2:0;r.miss=0}
   save();show('round');return
  }
  if(act==='more'||act==='less')return moveMango(act==='more'?1:-1);
@@ -203,8 +205,8 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.3');
-  await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
+  const cache=await caches.open('sipnayan-2.3b');
+  await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
 }
@@ -318,13 +320,9 @@ function lesson(r){
  case 14:return [`Count by ${b}s. What comes next?`,[a,a+b,a+2*b,a+3*b,slot].join(' · '),`Add ${b} to the last number.`];
  case 15:return ['Odd or even?',a,'Can you make pairs without leaving one out?'];
  case 16:return ['Choose the sign.',`${a} ${slot} ${b}`,'The open side faces the bigger number. Use = for a tie.'];
- case 17:{
-  const ones=add?a%10+b:a%10,tens=Math.floor(a/10);
-  const bars=tens+(stage?(add?1:-1):0),dots=ones+(stage?(add?-10:10):0);
-  return [add?'Make a ten.':'Break up a ten.',`<div>${sum}<div class="blocks">${'<i></i>'.repeat(bars)}${'<b></b>'.repeat(dots)}</div><small>${stage?(add?'Now count the tens and ones.':`Now take away ${b} ones.`):(add?'Both groups together':'Start with the first number')}</small></div>`,'One long bar is worth ten dots.']
- }
+ case 17:return ['Trade tens and ones.',sum,'Ten dots make one bar. A bar can also open into ten dots.'];
  case 18:return [`Mia has ${a} shells. She ${add?'gets':'gives away'} ${b}${add?' more':''}. How many does she have now?`,stage?sum:'🐚',[mathTip,'Does Mia have more or fewer now?'][stage?0:1]];
- case 19:return ['How many riders are on the jeepney now?',`<div>🚐 ${a} riders<br><small>${b} get ${add?'on':'off'}.</small>${stage?'<div class="riders">'+group(a,'🙂')+'</div>':''}</div>`,add?'Count the new riders too.':'Count back once for each rider who leaves.'];
+ case 19:return ['How many riders are on the jeepney now?',`<div class="ride"><img src="jeepney.webp" alt="Colorful Philippine jeepney"><b>${a} rider${a===1?'':'s'}</b><small>${b} ${b===1?'gets':'get'} ${add?'on':'off'}.</small></div>`,add?'Count the new riders too.':'Count back once for each rider who leaves.'];
  case 20:return [n%2?'Catch fish from biggest to smallest.':'Catch fish from smallest to biggest.',`🎣 ${r.net.join(' · ')||'…'}`,'Compare the numbers still in the water.'];
  default:return ['Solve it.',sum,mathTip]
  }
@@ -403,9 +401,57 @@ function roundView(){
  (r.id>=21?'<div class="row small">'+pet(guide(r.id),r.miss?'hint':'')+'<b>'+(r.n+1)+' / 5</b></div>'+extraView(r):classicView())+
  btn('hint','💡 Hint','wide gold')
 }
+// Each unit keeps its identity as it moves between columns.
+function regroupView(r){
+ const {a,b,operation:op,stage}=r,add=op==='+',tens=Math.floor(a/10);
+ const loose=a%10+(add?b:0),fixed=tens-(add?0:1);
+ const bar=x=>Array.from({length:10},(_,i)=>tile(x*13+5,115-11*i,'rod')).join('');
+ function tile(x,y,cls,style=''){
+  return `<i class="${cls}" style="left:${x}px;top:${y}px;${style}"></i>`
+ }
+ function dot(i){return [143+(i%5)*19,12+Math.floor(i/5)*30]}
+ let tiles=Array.from({length:fixed},(_,i)=>bar(i)).join('');
+ const rest=add?loose-10:loose;
+ for(let i=0;i<10;i++){
+  const [x,y]=dot(rest+i),bx=fixed*13+5,by=115-11*i;
+  const rod=add?stage>0:!stage;
+  const remove=!add&&stage===2&&rest+i>=rest+10-b;
+  const motion=`--x:${rod?x-bx:bx-x}px;--y:${rod?y-by:by-y}px;--lag:${i*65}ms`;
+  tiles+=tile(rod?bx:x,rod?by:y,(rod?'rod':'unit')+(stage===1?' exchanging':'')+(remove?' removed':'')+(!stage&&add&&rest+i>=a%10?' incoming':''),motion)
+ }
+ for(let i=0;i<rest;i++){const [x,y]=dot(i);tiles+=tile(x,y,'unit')}
+ const caption=!stage?(add?
+  `Start with ${a}. Add ${b} purple dots. Now there are ${loose} loose dots. Let's group 10.`:
+  `We need to take away ${b}, but only ${loose} dots are loose. Open one bar.`):
+  add?`10 dots made one new bar. Count by tens, then add the loose dots.`:
+  stage===1?`One bar became 10 dots. Now there are ${loose+10} loose dots.`:
+  `We took away ${b} dots. Count the bars and the dots left.`;
+ const ready=add?stage>=1:stage===2;
+ return `<section class="panel regroup"><h2>${a} ${op} ${b} = ${slot}</h2><small>One bar = 10 dots · One dot = 1</small>
+ <div class="legend"><span>Tens</span><span>Ones</span></div><div class="mat">${tiles}</div>
+ <p aria-live="polite">${caption}</p>
+ ${!stage?btn('trade',add?'Join 10 dots':'Open one bar','gold wide'):!ready?btn('take','Take away '+b,'gold wide'):grid(r.options.map(v=>btn('ans'+v,v,'pick')).join(''))}
+ ${stage?btn('resetTrade','↺ See it again','wide pick'):''}</section>`
+}
+function balloonView(r){
+ return `<section class="panel sky"><h2>Pop the answer!</h2>
+ <div class="cloudSum">${r.a} ${r.operation} ${r.b} = ${slot}</div>
+ <div class="floatField">${r.options.map((v,i)=>`<button class="orb" data-a="ans${v}" style="--paint:${['#ff8695','#ffd44c','#77eac8','#c5acff'][i]};--offset:-${i*.67}s"><b>${v}</b><i></i></button>`).join('')}</div>
+ <div class="fiesta">${r.miss?'Try another balloon!':'🎪　🎡　🎪'}</div></section>`
+}
+function popBalloon(button){
+ const rect=button.getBoundingClientRect();
+ const burst=document.createElement('div');burst.className='popBurst';
+ burst.style.left=rect.left+rect.width/2+'px';burst.style.top=rect.top+rect.height/2+'px';
+ burst.innerHTML=Array.from({length:12},(_,i)=>`<i style="--angle:${30*i}deg;background:${['#f83e73','#6252c9','#ffae00','#00987d'][i%4]}"></i>`).join('');
+ document.body.appendChild(burst);button.classList.add('popped');sounds.effect('pop');setTimeout(()=>burst.remove(),500)
+}
+
 function classicView(){
  const r=kid.round,{id,n,options,miss,stage}=r;
  if(id===3)return balanceView(r);
+ if(id===4)return balloonView(r);
+ if(id===17)return regroupView(r);
  if(id===1||id===20)return fishView(r);
  const [prompt,board,hint]=lesson(r);
  let choices='';
@@ -413,12 +459,12 @@ function classicView(){
   choices=`<div class="row">${id===0?btn('less','− Put back','pick')+btn('more','+ Pick one','gold'):btn('left','←','blue')+btn('right','→','blue')}</div>${btn('check','Done','mint wide')}`
  }else if(id===8){
   choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,'🐚'),'pick')).join('')+'</div>'
- }else if(id===17&&!stage)choices=btn('trade',r.operation==='+'?'Trade 10 ones for 1 ten':'Trade 1 ten for 10 ones','wide gold');
+ }
  else if(id===18&&!stage)choices=grid(btn('addStep','Add','mint')+btn('subStep','Subtract','blue'));
  else{
   const label=v=>[2,7].includes(id)?shape(v):id===15?['Even','Odd'][v]:id===16?['&gt;','&lt;','='][v]:v;
-  choices=`<div class="answers grid">${options.map(v=>btn('ans'+v,label(v),id===4?'balloon':'pick')).join('')}</div>`;
-  if(id===19&&!stage)choices+=btn('ride','Show riders','wide gold')
+  choices=`<div class="answers grid">${options.map(v=>btn('ans'+v,label(v),'pick')).join('')}</div>`;
+
  }
  return `<div class="meter"><div style="width:${20*(n+1)}%"></div></div>
  <div class="row small"><span>${pet(guide(id),miss?'hint':'')}</span><b>${n+1} / 5</b></div>
@@ -434,6 +480,7 @@ function retry(){
 function confirmChoice(r,button){
  if(!button?.animate||r.id===1||r.id===20||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
  const box=$('.answerSlot');
+ if(r.id===4)popBalloon(button);
  if(box){
   const src=button.getBoundingClientRect(),dest=box.getBoundingClientRect();
   const dx=src.left+src.width/2-dest.left-dest.width/2,dy=src.top+src.height/2-dest.top-dest.height/2;
@@ -443,9 +490,9 @@ function confirmChoice(r,button){
   box.classList.add('solved');
   box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.8)',background:'#fffdf5',color:'#18274a'},
    {transform:'scale(1.14)',offset:.72},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
-  return 430
+  return r.id===4?530:430
  }
- const target=({0:'.orchard',3:'.baskets',12:'.here',22:'.scene'})[r.id];
+ const target=({0:'.orchard',3:'.baskets',12:'.here',22:'.cashTray',24:'.cashTray',25:'.cashTray'})[r.id];
  const element=(target&&$(target))||button;
  element.classList.add('correctPick');
  element.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:290});
@@ -455,6 +502,10 @@ function answerNow(v,button){
  const r=kid.round;
  if(locked||!r)return;
  if(v!==r.answer)return retry();
+ if(r.id===25&&!r.stage){
+  r.stage=1;r.answer=Number(r.labels[v].split('₱')[1]);r.miss=0;r.picked=0;r.tray=[];
+  sounds.effect('tap');save();show('round');return
+ }
  if(r.id===20){
   r.net.push(v);
   if(r.net.length<r.seq.length){
