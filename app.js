@@ -4,7 +4,7 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=db.release!=='2.3';db.release='2.3';
+const upgrading=!['2.3','2.4'].includes(db.release);db.release='2.4';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -15,6 +15,7 @@ for(const child of db.kids){
  }
  album(child);
  const r=child.round;
+ fixSavedPrompt(r);
  if(r?.id===21&&r.q.includes('₱20 bills')){r.q=r.q.replace('bills','coins');r.board='🪙'}
  if(r?.id===24&&!r.tray){r.picked=0;r.tray=[]}
  if(r?.id===3&&r.options.length!==1){r.a=3;r.b=1;r.answer=2;r.options=[2]}
@@ -56,12 +57,61 @@ const titles=()=>games.concat(['Numbers','Counting','Shapes','Compare','Addition
 const isGame=i=>i<5||i===19||i===20||[22,23,27,32,36,37].includes(i);
 const sections=()=>['Learn','Play','Rewards','Friends'];
 const pages=['learn','play','rewards','friends'];
+// Animate the math, keeping the answer targets still. IDs follow the activity catalog.
+const cues=[
+ ['.branch','sway'],['.sequence','focus'],['.board .shape','rise'],['.crate strong','focus'],['.cloudSum','rise'],
+ ['.board','focus'],['.group i','count'],['.answers .shape','focus'],['.group i','count'],['.operand','join'],
+ ['.operand','split'],['.bond strong,.bond .answerSlot','focus'],['.track .here','hop'],['.digit','rise'],['.skip','hop'],
+ ['.pairDot','focus'],['.board .answerSlot','focus'],['.legend span','rise'],['.board','sway'],['.ride small','rise'],
+ ['.net .catchSlot','focus'],['.currency','turn'],['.cashTray strong','rise'],['.receipt>div','slide'],['.cashTray strong','slide'],
+ ['.panel .grid button','shine'],['.produce','join'],['.scene svg path','clock'],['.calendar .gold','focus'],['.measure','stretch'],
+ ['.measure','weigh'],['.measure','fill'],['.cake i','slice'],['.friendFace','hop'],['.fruit>div','slide'],
+ ['.shareGroup','rise'],['.scene svg>*','build'],['.group i','count'],['.paint .swatch','turn'],['.scene .swatch','join']
+];
+let lastItem;
+function animateQuestion(r){
+ const first=r!==lastItem;lastItem=r;
+ if(!main.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const [selector,kind]=cues[r.id];
+ const run=(el,frames,delay=0,duration=380)=>el.animate(frames,{duration,delay,easing:'ease-out'});
+ if(!first){
+  if(r.id===12)main.querySelector('.here')?.animate([{transform:'translateY(-6px)'},{transform:'none'}],{duration:190});
+  if(r.miss)main.querySelector('[role="status"],.panel p:last-of-type')?.animate([{opacity:.5},{opacity:1}],{duration:220});
+  return
+ }
+ const parts=main.querySelectorAll(selector);
+ parts.forEach((el,i)=>{
+  const side=i%2?1:-1;
+  const delay=Math.min(i*85,i*520/parts.length);
+  if(kind==='clock'){
+   const angle=Number(el.getAttribute('transform').split('(')[1].split(' ')[0]);
+   // Rotate around the center of the clock face without changing its final time.
+   run(el,[{transform:'translate(80px,80px) rotate('+(angle-65)+'deg) translate(-80px,-80px)'},{transform:'translate(80px,80px) rotate('+angle+'deg) translate(-80px,-80px)'}],0,500);
+   return
+  }
+  if(kind==='shine'){run(el,[{backgroundColor:'#ffecac'},{backgroundColor:'#ecf3f6'}],delay);return}
+  const paths={
+   sway:['rotate(-8deg)','rotate(8deg)'],focus:['scale(.91)','scale(1.09)'],
+   count:['scale(.85)','translateY(-5px) scale(1.12)'],rise:['translateY(9px)','translateY(-2px)'],
+   join:['translateX('+side*13+'px)','translateX('+(-side*3)+'px)'],
+   split:['translateX('+(-side*9)+'px)','translateX('+side*5+'px)'],
+   hop:['translateY(0)','translateY(-8px)'],turn:['rotateY(-70deg)','rotateY(12deg)'],
+   slide:['translateX(-12px)','translateX(2px)'],
+   stretch:['scaleX(.45)','scaleX(1.03)'],weigh:['translateY(-9px)','translateY(4px)'],
+   fill:['scaleY(.25)','scaleY(1.03)'],slice:['translateY(-9px) scale(.8)','translateY(2px)'],
+   build:['translateY(-10px)','translateY(2px)']
+  };
+  const [from,mid]=paths[kind];
+  run(el,[{transform:from,opacity:.68},{transform:mid,opacity:1},{transform:'none'}],delay)
+ })
+}
 function show(next=page){
  const y=page===next?window.scrollY:0;
  clearTimeout(timer);locked=false;modal.close();page=next;
  document.documentElement.lang='en-US';
  main.innerHTML=(kid&&page!=='new'?header():'')+view();
  window.scrollTo(0,y);
+ if(page==='round')animateQuestion(kid.round);else lastItem=null;
 }
 function view(){
  if(page==='map')return journey();
@@ -104,7 +154,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.3</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.4</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -205,7 +255,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.3b');
+  const cache=await caches.open('sipnayan-2.4');
   await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -299,31 +349,31 @@ function generateItem(id,n,level){
 }
 function lesson(r){
  const {id,n,a,b,operation:op,stage,pos,seq,picked}=r,add=op==='+';
- const sum=`${a} ${op} ${b} = ${slot}`;
+ const sum=`<span class="operand">${a}</span> ${op} <span class="operand">${b}</span> = ${slot}`;
  const countTip='Count each item once.';
  const mathTip=add?'Count forward from the first number.':'Count back from the first number.';
  switch(id){
  case 0:return [`Pick ${numberWords[a]} ${a===1?'mango':'mangoes'}.`,mangoBasket(picked),'Use + to pick one or − to put one back.'];
  case 1:return ['Catch the missing number.','','Count one step after the first number.'];
- case 5:return ['Find the number.',numberWords[a],'Say the word, then choose its digit.'];
+ case 5:return ['Find the number.',numberWords[a],'Read the word and find the matching number.'];
  case 2:return ['What comes next?',seq.map(shape).join(' ')+' '+slot,'Find the part that repeats.'];
  case 3:return ['Balance the baskets.','','Move a banana from the bigger group to the smaller group.'];
- case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
- case 6:return ['How many coconuts?',group(a,'🥥'),countTip];
+ case 8:return [n%2?'Which group has fewer shells?':'Which group has more shells?','',countTip];
+ case 6:return ['How many coconuts are there?',group(a,'🥥'),countTip];
  case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.','Look for two long sides and two short sides.'][r.answer]];
  case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　${slot}</div>`,'Take the known part away from the total.'];
  case 12:{
   const start=Math.max(0,Math.min(94,pos-3));
-  return [`Start at ${a}. Move ${b} steps ${add?'right':'left'}.`,`<div class="track">${Array.from({length:7},(_,i)=>`<span class="${start+i===pos?'here':''}">${start+i}</span>`).join('')}</div>`,'Each tap moves one space.']
+  return [`Start at ${a}. Move ${quantity(b,'step')} to the ${add?'right':'left'}.`,`<div class="track">${Array.from({length:7},(_,i)=>`<span class="${start+i===pos?'here':''}">${start+i}</span>`).join('')}</div>`,'Each tap moves one space.']
  }
- case 13:return [`Which digit is in the ${n%2?'ones':'tens'} place?`,a,'Read from the right. Ones come first, then tens.'];
- case 14:return [`Count by ${b}s. What comes next?`,[a,a+b,a+2*b,a+3*b,slot].join(' · '),`Add ${b} to the last number.`];
- case 15:return ['Odd or even?',a,'Can you make pairs without leaving one out?'];
+ case 13:return [`Which digit is in the ${n%2?'ones':'tens'} place?`,String(a).split('').map(d=>'<span class="digit">'+d+'</span>').join(''),'Read from the right. Ones come first, then tens.'];
+ case 14:return [`Count by ${b}s. What comes next?`,[...([a,a+b,a+2*b,a+3*b].map(x=>'<span class="skip">'+x+'</span>')),slot].join(' · '),`Add ${b} to the last number.`];
+ case 15:return ['Odd or even?','<span class="pairDot">'+a+'</span>','Can you make pairs without leaving one out?'];
  case 16:return ['Choose the sign.',`${a} ${slot} ${b}`,'The open side faces the bigger number. Use = for a tie.'];
  case 17:return ['Trade tens and ones.',sum,'Ten dots make one bar. A bar can also open into ten dots.'];
- case 18:return [`Mia has ${a} shells. She ${add?'gets':'gives away'} ${b}${add?' more':''}. How many does she have now?`,stage?sum:'🐚',[mathTip,'Does Mia have more or fewer now?'][stage?0:1]];
+ case 18:return [`Mia has ${quantity(a,'shell')}. She ${add?'gets':'gives away'} ${b}${add?' more':''}. How many does she have now?`,stage?sum:'🐚',[mathTip,'Does Mia have more or fewer now?'][stage?0:1]];
  case 19:return ['How many riders are on the jeepney now?',`<div class="ride"><img src="jeepney.webp" alt="Colorful Philippine jeepney"><b>${a} rider${a===1?'':'s'}</b><small>${b} ${b===1?'gets':'get'} ${add?'on':'off'}.</small></div>`,add?'Count the new riders too.':'Count back once for each rider who leaves.'];
- case 20:return [n%2?'Catch fish from biggest to smallest.':'Catch fish from smallest to biggest.',`🎣 ${r.net.join(' · ')||'…'}`,'Compare the numbers still in the water.'];
+ case 20:return [n%2?'Catch the fish from the largest number to the smallest.':'Catch the fish from the smallest number to the largest.',`🎣 ${r.net.join(' · ')||'…'}`,'Compare the numbers still in the water.'];
  default:return ['Solve it.',sum,mathTip]
  }
 }
@@ -421,11 +471,11 @@ function regroupView(r){
  }
  for(let i=0;i<rest;i++){const [x,y]=dot(i);tiles+=tile(x,y,'unit')}
  const caption=!stage?(add?
-  `Start with ${a}. Add ${b} purple dots. Now there are ${loose} loose dots. Let's group 10.`:
-  `We need to take away ${b}, but only ${loose} dots are loose. Open one bar.`):
+  `Start with ${a}. Add ${quantity(b,'purple dot')}. Now there are ${loose} loose dots. Let's group 10.`:
+  `We need to take away ${b}, but ${loose===1?'only 1 dot is loose':loose?'only '+loose+' dots are loose':'no dots are loose'}. Open one bar.`):
   add?`10 dots made one new bar. Count by tens, then add the loose dots.`:
   stage===1?`One bar became 10 dots. Now there are ${loose+10} loose dots.`:
-  `We took away ${b} dots. Count the bars and the dots left.`;
+  `We took away ${quantity(b,'dot')}. Count the bars and the dots left.`;
  const ready=add?stage>=1:stage===2;
  return `<section class="panel regroup"><h2>${a} ${op} ${b} = ${slot}</h2><small>One bar = 10 dots · One dot = 1</small>
  <div class="legend"><span>Tens</span><span>Ones</span></div><div class="mat">${tiles}</div>
@@ -477,9 +527,28 @@ function retry(){
  sounds.effect('low');
  kid.round.help=true;kid.round.miss++;save();show('round')
 }
+// Reveal grouping only after the child has solved the problem.
+function showGroups(r){
+ const board=main.querySelector('.board');
+ if(!board)return 0;
+ let groups;
+ if(r.id===15){
+  if(!r.a)return 0;
+  groups=Array.from({length:Math.ceil(r.a/2)},(_,i)=>i*2+1<r.a?'● ●':'●');
+ }else{
+  groups=Array.from({length:r.data[0]},()=> (r.id===33?'🍌':'●').repeat(r.answer))
+ }
+ const icon=r.id===33?'🙂 ':r.id===35?'🧺 ':'';
+ board.innerHTML='<div class="solvedGroups">'+groups.map(g=>'<span>'+icon+g+'</span>').join('')+'</div>';
+ board.querySelectorAll('span').forEach((el,i)=>el.animate([
+  {transform:'translateY(-8px) scale(.75)',opacity:.2},{transform:'none',opacity:1}
+ ],{duration:230,delay:i*360/groups.length}));
+ return 1020
+}
 function confirmChoice(r,button){
  if(!button?.animate||r.id===1||r.id===20||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
  const box=$('.answerSlot');
+ const groupTime=[15,33,35].includes(r.id)?showGroups(r):0;
  if(r.id===4)popBalloon(button);
  if(box){
   const src=button.getBoundingClientRect(),dest=box.getBoundingClientRect();
@@ -490,13 +559,13 @@ function confirmChoice(r,button){
   box.classList.add('solved');
   box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.8)',background:'#fffdf5',color:'#18274a'},
    {transform:'scale(1.14)',offset:.72},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
-  return r.id===4?530:430
+  return groupTime||(r.id===4?530:430)
  }
  const target=({0:'.orchard',3:'.baskets',12:'.here',22:'.cashTray',24:'.cashTray',25:'.cashTray'})[r.id];
  const element=(target&&$(target))||button;
  element.classList.add('correctPick');
  element.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:290});
- return 340
+ return groupTime||340
 }
 function answerNow(v,button){
  const r=kid.round;

@@ -53,6 +53,23 @@ function record(r){
  if(r.n===4&&daily().id===r.id)kid.day.done=true
 }
 const foods=['🥭 mango','🍌 banana','🍍 pineapple','🥥 coconut','🥖 bread roll','🍚 rice bowl','🍢 barbecue stick','🥚 egg','🌽 ear of corn','🍠 sweet potato','🧃 juice box','✏️ pencil','📓 notebook'];
+// Product names are drawn from the local store catalog. Keep the picture
+// separate so the first spoken word determines the article.
+function productPhrase(item,capital=false){
+ const [picture,...words]=item.split(' ');
+ const name=words.join(' ');
+ const article=/^[aeiou]/i.test(name)?'an':'a';
+ return (capital?picture+' A'+article.slice(1)+' '+name:article+' '+name+' '+picture)
+}
+function quantity(n,one,many=one+'s'){return n+' '+(n===1?one:many)}
+function fixSavedPrompt(r){
+ if(!r?.q)return;
+ for(const food of foods){
+  r.q=r.q.replace('on a '+food+'.','on '+productPhrase(food)+'.');
+  if(r.q.startsWith(food+' costs'))r.q=r.q.replace(food,productPhrase(food,true))
+ }
+ r.q=r.q.replace(/\b1 mangoes\b/g,'1 mango').replace(/\b1 bananas\b/g,'1 banana')
+}
 const pesos=[1,5,10,20,50,100,200,500,1000];
 const paints=['red','yellow','blue','orange','green','purple','white','pink','light blue'];
 const inks=['#df303d','#ffdc20','#2568db','#ff8621','#179755','#8a45cf','#ffffff','#ff99c8','#85dafa'];
@@ -66,20 +83,20 @@ function makeExtra(id,n,L){
   const bank=n%2===1,values=bank?pesos.slice(4,6+L*2):pesos.slice(0,4);
   const value=pick(values);answer=1+rand(L+2);
   q=`How many ₱${value} ${bank?'bills':'coins'} make ₱${value*answer}?`;
-  board=bank?'💵':'🪙';hint=`Count by ${value}s until you reach the total.`;break
+  board=bank?'💵':'🪙';hint=`Keep adding ₱${value} until you reach the total.`;break
  }
  case 22:
   answer=a+b+L*10;q=`Pay exactly ₱${answer} for the ${food}.`;hint='Start with the largest coin or bill that fits.';break;
  case 23:
-  q='How much for both items?';board=`${food} ₱${a} + ${pick(foods.filter(f=>f!==food))} ₱${b}`;answer=a+b;hint='Add the two prices.';unit='₱';break;
+  q='How much do both items cost?';board=`${food} ₱${a} + ${pick(foods.filter(f=>f!==food))} ₱${b}`;answer=a+b;hint='Add the two prices.';unit='₱';break;
  case 24:{
-  const cash=[10,20,50,100][L];a=1+rand(cash-1);q=`${food} costs ₱${a}. The customer pays ${money(cash)}. How much change?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
+  const cash=[10,20,50,100][L];a=1+rand(cash-1);q=`${productPhrase(food,true)} costs ₱${a}. The customer pays ${money(cash)}. How much change should you give back?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
  }
  case 25:
-  q=`You have ₱${a+b}. You spent ₱${a} on a ${food}. Which item can you still buy?`;
+  q=`You had ₱${a+b}. You spent ₱${a} on ${productPhrase(food)}. Which item can you still buy?`;
   labels=[`🥛 ₱${1+rand(b)}`,`🍍 ₱${b+1}`,`🥪 ₱${b+3}`];hint='Take away what you spent. Compare what is left with each price.';break;
  case 26:
-  q=`At the town market, Ana packs ${a} mangoes and ${b} bananas. How many fruits in all?`;answer=a+b;board='🥭 🍌';hint='Count both kinds of fruit together.';break;
+  q=`At the town market, Ana packs ${quantity(a,'mango','mangoes')} and ${quantity(b,'banana')}. How many pieces of fruit does she pack in all?`;answer=a+b;board='🥭 🍌';hint='Count both kinds of fruit together.';break;
  case 27:{
   a=1+rand(12);b=pick([0,30,15,45].slice(0,L+1));data=[a,b];
   const time=h=>`${(h-1)%12+1}:${String(b).padStart(2,'0')}`;
@@ -89,7 +106,7 @@ function makeExtra(id,n,L){
   const year=new Date().getFullYear(),month=rand(12),date=new Date(year,month,1),days=new Date(year,month+1,0).getDate();
   a=1+rand(days);const day=(date.getDay()+a-1)%7;
   const week=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  q=`What day is ${date.toLocaleString('en-US',{month:'long'})} ${a}, ${year}?`;
+  q=`What day of the week is ${date.toLocaleString('en-US',{month:'long'})} ${a}, ${year}?`;
   data=[date.getDay(),days,a];labels=[week[day],week[(day+1)%7],week[(day+6)%7]];hint='Follow the date up to the top of its column.';break
  }
  case 29:case 30:case 31:{
@@ -99,7 +116,7 @@ function makeExtra(id,n,L){
    labels=['cm','kg','L'];answer=id-29;hint='Think about a ruler, a scale, or a measuring cup.';
   }else{
    const compare=n%2===1;
-   q=compare?'How much more '+thing+' is in the larger amount?':'How much '+thing+' is there in all?';
+   q=compare?['What is the difference in length between the ribbons?','What is the difference in weight between the bags of rice?','What is the difference between the two amounts of water?'][id-29]:'How much '+thing+' is there in all?';
    if(compare&&a===b)b++;
    board=a+' '+u+' and '+b+' '+u;
    answer=compare?Math.abs(a-b):a+b;unit=' '+u;
@@ -108,11 +125,11 @@ function makeExtra(id,n,L){
   break
  }
  case 32:
-  b=pick([2,4,3,6].slice(0,Math.max(3,L+1)));a=1+rand(b-1);q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count yellow pieces first. Then count all equal pieces.';break;
+  b=pick([2,4,3,6].slice(0,Math.max(3,L+1)));a=1+rand(b-1);q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count the yellow pieces first. Then count all equal pieces.';break;
  case 33:case 34:case 35:
   a=2+rand(L+2);b=1+rand(L+3);
-  q=id===33?`Share ${a*b} bananas among ${a} friends. How many each?`:id===34?`${a} groups of ${b}. How many in all?`:`${a*b} ÷ ${a} = ?`;
-  answer=id===34?a*b:b;data=[a,b];hint=id===34?'Add the same amount for each group.':'Give each group one at a time.';break;
+  q=id===33?`Share ${a*b} bananas equally among ${a} friends. How many bananas does each friend get?`:id===34?`There are ${a} groups of ${quantity(b,'pineapple')}. How many pineapples are there in all?`:`${a*b} ÷ ${a} = ?`;
+  answer=id===34?a*b:b;data=[a,b];hint=id===34?'Add the same amount for each group.':'Give one to each group. Keep going until none are left.';break;
  case 36:
   q='Pick a '+['triangle for the roof','square for the wall','rectangle for the door','circle for the window','rectangle for the steps'][n]+'.';
   labels=['▲','■','▬','●'];answer=[0,1,2,3,2][n];hint='Count the straight sides. Compare their lengths.';break;
@@ -144,12 +161,18 @@ function makeExtra(id,n,L){
 function picture(r){
  const [a,b,c]=r.data;
  switch(r.id){
- case 21:return r.board+' '+r.q.split(' ')[2];
+ case 21:return '<span class="currency">'+esc(r.board)+'</span> '+esc(r.q.split(' ')[2]);
  case 23:return marketSum(r);
+ case 26:return '<span class="produce">🥭</span><span class="produce">🍌</span>';
+ case 29:case 30:case 31:{
+  const icon=['📏','⚖️','🥛'][r.id-29];
+  return (r.board||icon).split(' and ').map(v=>'<span class="measure">'+esc(v)+'</span>').join(' and ')
+ }
  case 27:return `<svg width="170" viewBox="0 0 160 160"><circle cx="80" cy="80" r="76" fill="white" stroke="#238478" stroke-width="5"/>${Array.from({length:12},(_,i)=>`<text text-anchor="middle" x="${80+60*Math.sin(i*Math.PI/6)}" y="${85-60*Math.cos(i*Math.PI/6)}" font-size="14">${i||12}</text>`).join('')}<path d="M80 80V48" transform="rotate(${30*a+b/2} 80 80)" stroke="#192745" stroke-width="7"/><path d="M80 80V29" transform="rotate(${6*b} 80 80)" stroke="#e34c51" stroke-width="4"/></svg>`;
  case 28:return '<div class="calendar">'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<b>'+d+'</b>').join('')+'<i></i>'.repeat(a)+Array.from({length:b},(_,i)=>`<span class="${i+1===c?'gold':''}">${i+1}</span>`).join('')+'</div>';
  case 32:return `<div class="cake">${Array.from({length:b},(_,i)=>`<i class="${i<a?'gold':'blue'}"></i>`).join('')}</div>`;
- case 33:return '🙂'.repeat(a);
+ case 33:return '<span class="friendFace">🙂</span>'.repeat(a);
+ case 35:return '<div class="sharing">'+Array.from({length:a},()=>'<span class="shareGroup">🧺</span>').join('')+'</div>';
  case 34:return `<div class="fruit">${('<div>'+'🍍'.repeat(b)+'</div>').repeat(a)}</div>`;
  case 36:return cottage(r.n);
  case 38:return '🖌️';
@@ -169,11 +192,11 @@ function marketSum(r){
 }
 function checkout(r){
  const giving=r.id===24,budget=r.id===25;
- const prompt=budget?'You chose '+r.labels[0]+'. Pay the exact price.':r.q;
+ const prompt=budget?'You chose the milk. Pay exactly '+r.labels[0].split(' ')[1]+'.':r.q;
  const tray=r.tray||[];
  return `<section class="panel counter"><h2>${giving?'You’re the cashier!':'You’re shopping!'}</h2>
  <p>${esc(prompt)}</p><div class="cashTray"><strong>${giving?'Change':'Payment'} · ₱${r.picked}</strong>
- <div>${tray.length?tray.slice(-7).map(v=>'<span>'+money(v)+'</span>').join(' '):'Tap money below'}</div></div>
+ <div>${tray.length?tray.slice(-7).map(v=>'<span>'+money(v)+'</span>').join(' '):'Tap the coins or bills below.'}</div></div>
  ${grid(pesos.slice(0,5).map(v=>btn('pay'+v,money(v),'pick')).join('')+btn('undo','↶ Undo','pink'))}
  ${r.miss?'<p>💡 '+(r.picked>r.answer?'Too much. Take some back.':'Add a little more.')+'</p>':''}
  ${btn('check',giving?'Give change':'Pay','wide mint')}${r.picked?btn('empty','Clear','wide pick'):''}</section>`
@@ -256,7 +279,7 @@ function rows(){
 }
 function dashboard(keep=false){
  const p=plan();
- popup(`<h2>${esc(kid.name)} · Age ${kid.age}</h2><p>⭐ ${kid.stars} · ${route.filter(i=>skill(i).mastered).length} skills mastered</p>
+ popup(`<h2>${esc(kid.name)} · Age ${kid.age}</h2><p>⭐ ${kid.stars} · ${quantity(route.filter(i=>skill(i).mastered).length,'skill')} mastered</p>
  <div class="stats">${periods().map(([s,total,solo,min])=>`<p><b>${s}</b><br>${solo} of ${total} solved independently · ${min} min</p>`).join('')}</div>
  <p>Active play time is approximate. Weeks start Monday. Reports use the latest 6,000 answers since v2.0.</p>
  ${available(p.pick)?btn('start'+p.pick,'Practice · '+titles()[p.pick],'wide mint'):''}
@@ -275,7 +298,7 @@ function printPage(cert){
   const a=1+rand(cap-1),b=1+rand(i%2?a:cap-a);
   return `<p>${i+1}.　${a} ${i%2?'−':'+'} ${b} = ______</p>`
  }).join('');
- popup(`<article><b>SIPNAYAN · ${dateKey()}</b><h2>${cert?'🏆 Certificate of Achievement':'Math practice'}</h2><h2>${esc(kid.name)}</h2>${cert?`<p>Completed ${kid.done.length} activities and earned ${kid.stars} stars!</p><p>${titles()[kid.done.at(-1)]}</p>`:problems}</article>${btn('print','Print or save as PDF','wide mint')}`)
+ popup(`<article><b>SIPNAYAN · ${dateKey()}</b><h2>${cert?'🏆 Certificate of Achievement':'Math practice'}</h2><h2>${esc(kid.name)}</h2>${cert?`<p>Completed ${quantity(kid.done.length,'activity','activities')} and earned ${quantity(kid.stars,'star')}!</p><p>${titles()[kid.done.at(-1)]}</p>`:problems}</article>${btn('print','Print or save as PDF','wide mint')}`)
 }
 let pending;
 function parseBackup(str){
@@ -302,7 +325,7 @@ function chooseBackup(){
  input.onchange=async()=>{
   try{
    pending=parseBackup(await input.files[0].text());
-   popup(`<p>Add ${pending.length} saved profiles? Existing profiles stay here. Unfinished rounds restart.</p>${btn('import','Add profiles','wide gold')}`)
+   popup(`<p>Add ${quantity(pending.length,'saved profile')}? Existing profiles stay here. Unfinished rounds restart.</p>${btn('import','Add profiles','wide gold')}`)
   }catch{pending=null;popup('<p>Choose a valid Sipnayan backup.</p>')}
  };
  input.click()

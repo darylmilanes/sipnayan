@@ -184,3 +184,9 @@ dialog .dismiss{background:#33415f;color:white;margin-top:18px;box-shadow:0 4px 
 .counter .grid button{padding:8px 2px}
 .mat .unit.incoming{background:#8050c9;animation:dropIn .6s var(--lag) both}
 @keyframes dropIn{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:none}}
+.operand,.digit,.skip,.shareGroup,.pairDot,.measure,.friendFace,.produce,.currency,.bond strong,.crate strong,.cashTray strong{display:inline-block}
+.measure{transform-origin:bottom center}
+.sharing{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.scene svg>*{transform-box:view-box}
+.solvedGroups{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:100%;font-size:16px}
+.solvedGroups span{background:#fff;border:1px solid #70cbb0;border-radius:10px;padding:3px 5px;line-height:1.15}
