@@ -37,6 +37,7 @@ const sounds = (() => {
   clips.tap=clip(.18,[[0,660,.16,.38]]);
   clips.low=clip(.28,[[0,330,.25,.35]]);
   clips.win=clip(1.25,[523,659,784,1047,1319].map((f,i)=>[i*.16,f,.49,.36]));
+  clips.triumph=clip(2.3,[523,659,784,1047,784,880,988,1047,1319].map((f,i)=>[i*.19,f,.7,.35]));
   ready=true
  }
  function warn(){if(!warning){warning=true;toast('Audio paused. Tap Sound in Settings to retry.')}}

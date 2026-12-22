@@ -4,9 +4,17 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-db.release='2.1';
+const upgrading=db.release!=='2.2';db.release='2.2';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
+}
+for(const child of db.kids){
+ if(upgrading){
+  const prior=route.find(i=>i<38&&!child.done.includes(i));
+  if(prior!==undefined&&!child.opened.includes(prior))child.opened.push(prior)
+ }
+ const r=child.round;
+ if(r?.id===3&&r.options.length!==1){r.a=3;r.b=1;r.answer=2;r.options=[2]}
 }
 let kid=db.kids[db.active],page=kid?'home':'new',age=4,avatar=0,locked=false,timer,notice;
 
@@ -83,7 +91,7 @@ function mix(a){
 }
 function popup(html,keep=false){
  const y=keep?modal.scrollTop:0;
- modal.innerHTML=html+btn('close','Close','wide pick');
+ modal.innerHTML=html+btn('close','✕ Close','wide dismiss');
  if(!modal.open)modal.showModal();
  modal.scrollTop=y
 }
@@ -93,7 +101,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.1</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.2</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -127,8 +135,8 @@ function profiles(){
 let gate;
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
- const act=el.dataset.a,num=Number(act.replace(/\D/g,''));
- if(locked&&act!=='home'&&act!=='mute')return;
+ const act=el.dataset.a;if(!act)return;const num=Number(act.replace(/\D/g,''));
+ if(locked&&act!=='home'&&act!=='mute'&&!(page==='finish'&&(act.startsWith('start')||act==='map')))return;
  if(!['mute','soundAll','fx','music'].includes(act)){
   sounds.sync();if(act!=='check'&&!act.startsWith('ans'))sounds.effect(act==='less'?'low':'tap')
  }
@@ -181,6 +189,9 @@ document.addEventListener('click',e=>{
   save();show('round');return
  }
  if(act==='more'||act==='less')return moveMango(act==='more'?1:-1);
+ if(act.startsWith('banana'))return transfer(num);
+ if(act==='check'&&kid.round.id===3)return answerNow(kid.round.a);
+ if(act.startsWith('ans')&&[1,20].includes(kid.round.id)&&kid.round.answer===num)return catchFish(kid.round,num,el);
  if(act==='check'||act.startsWith('ans'))return answerNow(act==='check'?(kid.round.id===12?kid.round.pos:kid.round.picked):num,el);
  if(act==='new'){age=4;avatar=0}
  show(act)
@@ -191,7 +202,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.1');
+  const cache=await caches.open('sipnayan-2.2');
   await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -207,13 +218,17 @@ function question(id,n=0,render=true){
  const level=difficulty(id),max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
  if(id>=21){kid.round=makeExtra(id,n,level);save();if(render)show('round');return}
  let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
- if(id===2||id===7){
+ if(id===3){
+  answer=2+rand(level+2);
+  const shift=(rand(2)?1:-1)*(1+rand(answer-1));
+  a=answer+shift;b=answer-shift;options=[answer]
+ }else if(id===2||id===7){
   const pool=mix([0,1,2,3]);
   const pattern=level<2?[0,1]:level===2?[0,0,1]:[0,1,2];
   seq=Array.from({length:5},(_,j)=>pool[pattern[j%pattern.length]]);
   answer=id===2?pool[pattern[5%pattern.length]]:pool[0];
   options=mix(pool.slice(0,count))
- }else if(id===3||id===8){
+ }else if(id===8){
   if(b>=a)b++;
   answer=n%2?Math.min(a,b):Math.max(a,b);options=[a,b]
  }else if([4,9,10,12,17,18,19].includes(id)){
@@ -262,9 +277,11 @@ function lesson(r){
  const mathTip=add?'Count forward from the first number.':'Count back from the first number.';
  switch(id){
  case 0:return [`Pick ${numberWords[a]} ${a===1?'mango':'mangoes'}.`,mangoBasket(picked),'Use + to pick one or − to put one back.'];
- case 1:case 5:return [`${id===1?'Catch':'Find'} the number.`,group(a,id===1?'🐠':'⭐'),countTip];
+ case 1:return ['Catch the missing number.','','Count one step after the first number.'];
+ case 5:return ['Find the number.',numberWords[a],'Say the word, then choose its digit.'];
  case 2:return ['What comes next?',seq.map(shape).join(' ')+' ?','Find the part that repeats.'];
- case 3:case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
+ case 3:return ['Balance the baskets.','','Move a banana from the bigger group to the smaller group.'];
+ case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
  case 6:return ['How many coconuts?',group(a,'🥥'),countTip];
  case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.'][r.answer]];
  case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　?</div>`,'Take the known part away from the total.'];
@@ -287,6 +304,74 @@ function lesson(r){
  default:return ['Solve it.',sum,mathTip]
  }
 }
+function fishView(r){
+ const ordered=r.id===20;
+ const slots=ordered?r.seq.length:1;
+ const target=ordered?'':`<div class="sequence">${r.a-1}　?　${r.a+1}</div>`;
+ const net=Array.from({length:slots},(_,i)=>'<span class="catchSlot">'+(r.net[i]??'')+'</span>').join('');
+ const pond=r.options.map(v=>`<button data-a="ans${v}" class="fish" ${r.net.includes(v)?'disabled':''}><b>${v}</b></button>`).join('');
+ return `<section class="panel fishing"><h2>${lesson(r)[0]}</h2>${target}<div class="net">🎣 ${net}</div><div class="answers grid pond">${pond}</div><div class="fishHint" role="status">${r.miss?'💡 '+lesson(r)[2]:''}</div></section>`
+}
+function catchFish(r,v,button){
+ const slot=document.querySelectorAll('.catchSlot')[r.net.length];
+ if(!slot||!button.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return answerNow(v);
+ locked=true;
+ const from=button.getBoundingClientRect(),to=slot.getBoundingClientRect();
+ const x=to.left+to.width/2-from.left-from.width/2,y=to.top+to.height/2-from.top-from.height/2;
+ const fish=button.querySelector('b');
+ button.style.zIndex=2;
+ const flight=fish.animate([{transform:'translate(0,0)'},{transform:'translate('+x*.55+'px,'+(y-28)+'px) rotate(15deg) scale(.8)'},{transform:'translate('+x+'px,'+y+'px) scale(.45)'}],{duration:490,fill:'forwards',easing:'ease-in-out'});
+ flight.onfinish=flight.oncancel=()=>{
+  if(!button.isConnected||kid.round!==r||page!=='round')return;
+  locked=false;answerNow(v)
+ }
+}
+function balanceView(r){
+ const sides=[r.a,r.b].map((count,i)=>`<div class="crate" data-side="${i}"><strong>${count}</strong><div class="bunch">${Array.from({length:count},()=>`<button class="banana" data-a="banana${i}" aria-label="Move one banana ${i?'left':'right'}">🍌</button>`).join('')}</div></div>`).join('');
+ return `<section class="panel"><h2>Make both baskets equal.</h2><p>Drag or tap a banana to move it.</p><div class="baskets">${sides}</div><p role="status">${r.miss?'Move one from the bigger group.':''}</p>${btn('check','Check','wide mint')}</section>`
+}
+function transfer(side){
+ const r=kid.round;
+ if(page!=='round'||locked||r?.id!==3||!(side?r.b:r.a))return;
+ r.a+=side?1:-1;r.b+=side?-1:1;r.miss=0;
+ save();show('round')
+}
+let drag;
+document.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.banana');
+ if(!item||drag||locked||!e.isPrimary||e.button!==0)return;
+ item.setPointerCapture(e.pointerId);
+ drag={item,id:e.pointerId,x:e.clientX,y:e.clientY,side:Number(item.dataset.a.at(-1)),round:kid.round}
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId||!drag.item.isConnected)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+ drag.moved=true;drag.item.style.transform='translate('+dx+'px,'+dy+'px) scale(1.15)';
+ drag.item.classList.add('moving');
+ const rect=document.querySelectorAll('.crate')[1-drag.side].getBoundingClientRect();
+ document.querySelectorAll('.crate')[1-drag.side].classList.toggle('over',e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)
+});
+function drop(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const d=drag;drag=null;
+ if(!d.moved||!d.item.isConnected)return;
+ const dest=document.querySelectorAll('.crate')[1-d.side],rect=dest.getBoundingClientRect();
+ dest.classList.remove('over');d.item.classList.remove('moving');d.item.style.transform='';
+ // Ignore the synthetic click that can follow a drag, including a missed drop.
+ d.item.onclick=ev=>ev.stopPropagation();setTimeout(()=>d.item.onclick=null,400);
+ if(e.type==='pointerup'&&kid.round===d.round&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){
+  sounds.sync();sounds.effect('tap');transfer(d.side)
+ }
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,drop);
+function unlockScene(stop,next){
+ const end=next===undefined,place=end?null:places[zone(next)];
+ return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p><div class="parade">${[0,1,2].map(i=>pet(i,'yay')).join('')}</div>
+ <div class="reveal land${end?5:zone(next)}"><b>${end?'All adventures complete!':'New adventure unlocked!'}</b><div class="postcard">${end?'🏅':place[0]}</div><h2>${end?'Island champion':place[1]}</h2><p>${end?'You finished every trail in Sipnayan!':place[2]}</p></div>
+ ${end?btn('map','See my map','wide gold'):btn('start'+next,'Explore '+place[1]+' →','wide gold')}</section>`
+}
+
 function roundView(){
  const r=kid.round,z=zone(r.id);
  return '<div class="land land'+z+'"><small>'+places[z][0]+' '+titles()[r.id]+' · '+names[guide(r.id)]+'</small></div>'+
@@ -295,17 +380,19 @@ function roundView(){
 }
 function classicView(){
  const r=kid.round,{id,n,options,miss,stage}=r;
+ if(id===3)return balanceView(r);
+ if(id===1||id===20)return fishView(r);
  const [prompt,board,hint]=lesson(r);
  let choices='';
  if(id===0||id===12){
   choices=`<div class="row">${id===0?btn('less','− Put back','pick')+btn('more','+ Pick one','gold'):btn('left','←','blue')+btn('right','→','blue')}</div>${btn('check','Done','mint wide')}`
- }else if(id===3||id===8){
-  choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,id===3?'🍌':'🐚'),'pick')).join('')+'</div>'
+ }else if(id===8){
+  choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,'🐚'),'pick')).join('')+'</div>'
  }else if(id===17&&!stage)choices=btn('trade',r.operation==='+'?'Trade 10 ones for 1 ten':'Trade 1 ten for 10 ones','wide gold');
  else if(id===18&&!stage)choices=grid(btn('addStep','Add','mint')+btn('subStep','Subtract','blue'));
  else{
   const label=v=>[2,7].includes(id)?shape(v):id===15?['Even','Odd'][v]:id===16?['&gt;','&lt;','='][v]:v;
-  choices=`<div class="answers grid">${options.filter(v=>id!==20||!r.net.includes(v)).map(v=>btn('ans'+v,label(v),id===4?'balloon':[1,20].includes(id)?'fish':'pick')).join('')}</div>`;
+  choices=`<div class="answers grid">${options.map(v=>btn('ans'+v,label(v),id===4?'balloon':'pick')).join('')}</div>`;
   if(id===19&&!stage)choices+=btn('ride','Show riders','wide gold')
  }
  return `<div class="meter"><div style="width:${20*(n+1)}%"></div></div>
@@ -333,14 +420,17 @@ function answerNow(v){
  locked=true;kid.stars++;record(r);
  const {id,n}=r;
  kid.round=null;
- if(n===4&&!kid.done.includes(id))kid.done.push(id);
+ const fresh=n===4&&!kid.done.includes(id);
+ if(fresh)kid.done.push(id);
  const stop=places[zone(id)],cleared=n===4&&stop[3].every(i=>kid.done.includes(i));
+ const grand=fresh&&cleared;
  if(n<4)question(id,n+1,false);else save();
- sounds.effect('win');
- const confetti=Array.from({length:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
- main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div><section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${kid.stars%5===0&&kid.stars<=50?'<p>New sticker! '+stickers[kid.stars/5-1]+'</p>':''}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`;
+ sounds.effect(grand?'triumph':'win');
+ const confetti=Array.from({length:grand?86:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel()):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${kid.stars%5===0&&kid.stars<=50?'<p>New sticker! '+stickers[kid.stars/5-1]+'</p>':''}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
  window.scrollTo(0,0);
- timer=setTimeout(()=>{if(n<4)show('round');else{page='finish';locked=false}},2300)
+ if(n===4)page='finish';
+ timer=setTimeout(()=>{if(n<4)show('round');else locked=false},2300)
 }
 setInterval(trackTime,5000);
 show();

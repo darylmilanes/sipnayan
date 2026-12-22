@@ -1,11 +1,11 @@
 // Stable activity IDs follow the original 21 lessons.
 const extra=[
  ['🪙','Peso coins and bills'],['🏪','Corner Store'],['🧺','Market Adventure'],['💵','Count the change'],['🛍️','Shopping budget'],['🥭','Island stories'],
- ['🕰️','Clock Quest'],['📆','Calendar'],['📏','Length'],['⚖️','Weight'],['🥛','Capacity'],['🍰','Rice Cake Slices'],['🍌','Share equally'],['🍍','Equal groups'],['➗','Division'],['🛖','Build a Bamboo House'],['🎉','Festival Hunt']
+ ['🕰️','Clock Quest'],['📆','Calendar'],['📏','Length'],['⚖️','Weight'],['🥛','Capacity'],['🍰','Rice Cake Slices'],['🍌','Share equally'],['🍍','Equal groups'],['➗','Division'],['🛖','Build a Bamboo House'],['🎉','Festival Hunt'],['🌈','Color Hunt'],['🎨','Paint Lab']
 ];
 const places=[
- ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[0,6,5,1,3,8,20]],
- ['🏖️','Palawan beach','Pawi needs a trail of shapes to reach the sea.',[7,2,14,15,16,12]],
+ ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[0,6,38,5,1,3,8,20]],
+ ['🏖️','Palawan beach','Pawi needs a trail of shapes to reach the sea.',[7,39,2,14,15,16,12]],
  ['🚐','Manila streets','Help Tala get the riders to town and count their shells.',[9,10,11,19,4,13,17,18]],
  ['🏝️','Cebu market','Kiko is shopping for a picnic. Help him pay.',[21,22,23,24,25,26]],
  ['🛖','Bohol village','Build a house with Pawi and get ready for the guests.',[36,29,30,31,27,28]],
@@ -31,7 +31,7 @@ function plan(){
  const review=route.filter(id=>skill(id).last&&Date.now()-skill(id).last>3*86400000).sort((a,b)=>skill(a).last-skill(b).last);
  // Recommend concrete activities first. Advanced trails stay available for exploration.
  const stages=[
-  [6,5,0,1,7,8,3,2,37],
+  [6,5,0,1,7,8,3,2,37,38,39],
   [20,9,10,11,12,19,4,36,33,21],
   [14,15,16,13,18,22,23,26,27,28,29,30,31],
   [17,24,25,32,34,35]
@@ -54,6 +54,9 @@ function record(r){
 }
 const foods=['🥭 mango','🍌 banana','🍍 pineapple','🥥 coconut','🥖 bread roll','🍚 rice bowl','🍢 barbecue stick','🥚 egg','🌽 ear of corn','🍠 sweet potato','🧃 juice box','✏️ pencil','📓 notebook'];
 const pesos=[1,5,10,20,50,100,200,500,1000];
+const paints=['red','yellow','blue','orange','green','purple'];
+const inks=['#df303d','#ffdc20','#2568db','#ff8621','#179755','#8a45cf'];
+function swatch(i){return '<span class="swatch" role="img" aria-label="'+paints[i]+'" style="background:'+inks[i]+'"></span>'}
 function makeExtra(id,n,L){
  const max=[5,10,15,20][L],pick=a=>a[rand(a.length)];
  let a=1+rand(max),b=1+rand(max),q='',board='',hint='',answer=0,labels=[],options=[],unit='',data=[];
@@ -113,11 +116,26 @@ function makeExtra(id,n,L){
  case 36:
   q='Pick a '+['triangle for the roof','square for the wall','rectangle for the door','circle for the window','rectangle for the steps'][n]+'.';
   labels=['▲','■','▬','●'];answer=[0,1,2,3,2][n];hint='Count the straight sides. Compare their lengths.';break;
+ case 38:{
+  const colors=mix([0,1,2,3,4,5]).slice(0,Math.min(4,L+2));
+  answer=colors[0];options=mix(colors);q='Find the '+paints[answer]+' paint.';
+  hint=['Think of a ripe tomato.','Think of a ripe banana.','Think of a clear sky.','Think of a carrot.','Think of a leaf.','Think of an eggplant.'][answer];break
+ }
+ case 39:{
+  const recipes=[[0,1,3],[1,2,4],[0,2,5]];
+  const recipe=recipes[(n+L)%3];data=mix(recipe.slice(0,2));answer=recipe[2];
+  options=mix([3,4,5]);q='Mix these paints. What color do you get?';
+  hint=['Think of a pumpkin.','Think of grass.','Think of grapes.'][answer-3];break
+ }
  case 37:
-  q=`${m}! How many ${new Date().getMonth()===11?'stars':'flowers'} are there?`;answer=a;data=[a];hint='Count one row at a time.';break
+  const target=new Date().getMonth()===11?'⭐':'🌸';
+  answer=1+rand(Math.min(max,10));
+  q=m+'! Count only the '+(target==='⭐'?'stars.':'flowers.');
+  data=mix([...Array(answer).fill(target),...Array(2+rand(4)).fill('🎈')]);
+  hint='Skip the balloons. Count the other pictures.';break
  }
  if(labels.length)options=mix(labels.map((_,i)=>i));
- else{
+ else if(!options.length){
   const pool=Array.from({length:11},(_,i)=>answer-5+i).filter(v=>v>0&&v!==answer);
   options=mix([answer,...mix(pool).slice(0,Math.min(3,L+1))])
  }
@@ -134,7 +152,9 @@ function picture(r){
  case 33:return '🙂'.repeat(a);
  case 34:return `<div class="fruit">${('<div>'+'🍍'.repeat(b)+'</div>').repeat(a)}</div>`;
  case 36:return cottage(r.n);
- case 37:return group(a,new Date().getMonth()===11?'⭐':'🌸');
+ case 38:return '🖌️';
+ case 39:return swatch(a)+' + '+swatch(b)+' = ?';
+ case 37:return typeof a==='string'?'<div class="group">'+r.data.map(x=>'<i>'+x+'</i>').join('')+'</div>':group(a,new Date().getMonth()===11?'⭐':'🌸');
  default:return esc(r.board)
  }
 }
@@ -143,6 +163,7 @@ function cottage(n){
 }
 function extraView(r){
  let choices=grid(r.options.map(v=>btn('ans'+v,r.labels.length?esc(r.labels[v]):r.unit==='₱'?'₱'+v:v+r.unit,'pick')).join(''));
+ if(r.id===38||r.id===39)choices=grid(r.options.map(v=>btn('ans'+v,swatch(v)+(r.id===39?'<br>'+paints[v]:''),'paint')).join(''));
  if(r.id===22)choices=grid(pesos.slice(0,5).map(v=>btn('pay'+v,(v>=20?'💵':'🪙')+' ₱'+v,'pick')).join('')+btn('empty','Clear','pink'))+btn('check','Pay','mint wide');
  return `<section class="panel"><h2>${esc(r.q)}</h2><div class="board scene">${picture(r)||extra[r.id-21][0]}</div>${r.miss?'<p>💡 '+esc(r.hint)+'</p>':''}${choices}</section>`
 }
@@ -234,16 +255,16 @@ function parseBackup(str){
  const obj=JSON.parse(str),int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
  if(obj.format!=='sipnayan2'||!Array.isArray(obj.kids)||!obj.kids.length)throw Error();
  return obj.kids.map(p=>{
-  if(typeof p.name!=='string'||p.name.length>16||!int(p.age-4,3)||typeof p.age!=='number'||!int(p.avatar,2)||!int(p.stars,1e9)||!Array.isArray(p.done)||!p.done.every(i=>int(i,37)))throw Error();
+  if(typeof p.name!=='string'||p.name.length>16||!int(p.age-4,3)||typeof p.age!=='number'||!int(p.avatar,2)||!int(p.stars,1e9)||!Array.isArray(p.done)||!p.done.every(i=>int(i,route.length-1)))throw Error();
   const k={name:p.name,age:p.age,avatar:p.avatar,stars:p.stars,done:[...new Set(p.done)],minutes:{},log:[]};
   for(const [key,max] of Object.entries({room:5,hat:4,growth:5,reminder:60}))if(int(p[key],max))k[key]=p[key];
   for(const [day,v] of Object.entries(p.minutes||{}))if(/^\d{4}-\d\d-\d\d$/.test(day)&&int(v,86400))k.minutes[day]=v;
   for(const [time,id,help,tries] of p.log||[]){
-   if(!int(time,1e14)||!int(id,37)||!int(help,1)||!int(tries,1e6))throw Error();
+   if(!int(time,1e14)||!int(id,route.length-1)||!int(help,1)||!int(tries,1e6))throw Error();
    k.log.push([time,id,help,tries])
   }
-  if(p.day?.date===dateKey()&&int(p.day.id,37))k.day={date:p.day.date,id:p.day.id,done:!!p.day.done};
-  k.opened=Array.isArray(p.opened)?p.opened.filter(i=>int(i,37)):[];return k
+  if(p.day?.date===dateKey()&&int(p.day.id,route.length-1))k.day={date:p.day.date,id:p.day.id,done:!!p.day.done};
+  k.opened=Array.isArray(p.opened)?p.opened.filter(i=>int(i,route.length-1)):[];return k
  })
 }
 function chooseBackup(){
