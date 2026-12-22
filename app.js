@@ -1,17 +1,18 @@
 'use strict';
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog');
 const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
-let db={kids:[],active:0,voice:true,fx:true,music:false,mute:false},failed=false;
+let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
-let kid=db.kids[db.active],page=kid?'home':db.lang?'new':'lang',age=4,avatar=0,locked=false,timer,notice;
-const t=(en,fil)=>db.lang==='fil'?fil:en;
+if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
+let kid=db.kids[db.active],page=kid?'home':'new',age=4,avatar=0,locked=false,timer,notice;
+
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const btn=(action,label,cls='')=>`<button type="button" data-a="${action}" class="${cls}">${label}</button>`;
 const icon=(a,s,label)=>`<button data-a="${a}" aria-label="${label}">${s}</button>`;
 const grid=s=>`<div class="grid">${s}</div>`;
 function toast(s){clearTimeout(notice);$('#toast').textContent=s;notice=setTimeout(()=>$('#toast').textContent='',2100)}
 function save(){
- try{localStorage.setItem(key,JSON.stringify(db));failed=false}catch{failed=true;toast(t('Storage full. Progress unsaved.','Hindi na-save ang laro.'))}
+ try{localStorage.setItem(key,JSON.stringify(db));failed=false}catch{failed=true;toast('Storage full. Progress unsaved.')}
 }
 function pet(i=0,m=''){
  const k=i===0,a=i===1,c=k?'#696fa0':a?'#bf7848':'#63d6a4';
@@ -41,172 +42,67 @@ function tone(f,d=.12,v=.065){
 function music(){
  clearInterval(musicLoop);
  if(db.music&&!db.mute)musicLoop=setInterval(()=>{
- if(!document.hidden&&!window.speechSynthesis?.speaking)tone([392,494,587,659,587,494,440,330][step++%8],.8,.025)
+ if(!document.hidden&&!locked)tone([392,494,587,659,587,494,440,330][step++%8],.8,.025)
  },560)
 }
-function speak(s,manual=false){
- if(db.mute||!db.voice)return;
- const fallback=()=>{if(manual)toast(t('English voice unavailable','Walang boses sa Filipino'))};
- if(!window.speechSynthesis)return fallback();
- speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(s);
- u.lang=t('en-US','fil-PH');u.rate=.85;
- const voice=speechSynthesis.getVoices().find(v=>t(/^en/i,/^(fil|tl)/i).test(v.lang));
- if(voice)u.voice=voice;
- u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))fallback()};
- speechSynthesis.speak(u)
-}
 function header(){
- return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${t('Profiles','Mga manlalaro')}">`):icon('home','🏠',t('Home','Tahanan'))}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊',t('Sound','Tunog'))}${icon('gate','⚙️',t('Parents','Magulang'))}</header>`
+ return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('gate','⚙️','Parents')}</header>`
 }
-const games=['Mangga Mania','Huli Mo!','Pawi’s Path','Banana Balance','Lobo Pop'];
-const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖'];
-const titles=()=>games.concat(t(['Numbers','Counting','Shapes','Compare','Addition','Subtraction'],['Mga numero','Pagbilang','Mga hugis','Paghahambing','Pagdaragdag','Pagbabawas']));
-const sections=()=>t(['Learn','Play','Rewards','Friends'],['Matuto','Maglaro','Gantimpala','Kaibigan']);
+const games=['Mango Mania','Catch It!','Pawi’s Path','Banana Balance','Lobo Pop'];
+const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖','🔗','📏','🧱','🦘','🧦','⚖️','🔄','💡','🚐','🎣'];
+const titles=()=>games.concat(['Numbers','Counting','Shapes','Compare','Addition','Subtraction','Number bonds','Number line','Place value','Skip counting','Odd or even','Compare numbers','Regrouping','Story problems','Jeepney Ride','Number Fishing']);
+const isGame=i=>i<5||i===19||i===20;
+const sections=()=>['Learn','Play','Rewards','Friends'];
 const pages=['learn','play','rewards','friends'];
-const languages=()=>grid(btn('en','English',db.lang==='en'?'gold':'pick')+btn('fil','Filipino',db.lang==='fil'?'gold':'pick'));
 function show(next=page){
- clearTimeout(timer);locked=false;window.speechSynthesis?.cancel();modal.close();page=next;
- document.documentElement.lang=db.lang||'en';
+ clearTimeout(timer);locked=false;modal.close();page=next;
+ document.documentElement.lang='en-US';
  main.innerHTML=(kid&&page!=='new'?header():'')+view();
  window.scrollTo(0,0);
- if(page==='round')speak(promptText());
 }
 function view(){
  const hero=`<div class="hero">${pet(kid?.avatar||0)}</div>`;
- if(page==='lang')return `<h1>Sipnayan</h1>${hero}<section class="panel"><h2>Choose a language</h2>Pumili ng wika${languages()}</section>`;
- if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2>${t('Pick a friend','Pumili ng kaibigan')}</h2>
+ if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2>${'Pick a friend'}</h2>
  <div class="row small">${names.map((n,i)=>btn('avatar'+i,pet(i)+n,i===avatar?'selected':'pick')).join('')}</div>
- <p><input maxlength="16" placeholder="${t('Nickname (optional)','Palayaw (opsyonal)')}"></p>
- <h2>${t('How old are you?','Ilang taon ka na?')}</h2>
+ <p><input maxlength="16" placeholder="${'Nickname (optional)'}"></p>
+ <h2>${'How old are you?'}</h2>
  <div class="row">${[4,5,6,7].map(n=>btn('age'+n,n,age===n?'selected':'pick')).join('')}</div>
- <div class="stack">${btn('create',t('Let’s play!','Tara, laro!'),'gold')+btn(kid?'home':'lang',t('Back','Bumalik'),'pick')}</div></section>`;
- if(page==='home')return `<h1>Sipnayan</h1>${hero}<h2>${t('Hi','Kumusta')}, ${esc(kid.name)}!</h2>
- ${btn('resume','▶ '+(kid.round?t('Continue','Ituloy'):t('Start here','Magsimula rito')),'gold wide')}
+ <div class="stack">${btn('create','Let’s play!','gold')+(kid?btn('home','Back','pick'):'')}</div></section>`;
+ if(page==='home')return `<h1>Sipnayan</h1>${hero}<h2>${'Hi'}, ${esc(kid.name)}!</h2>
+ ${btn('resume','▶ '+(kid.round?'Continue':'Start here'),'gold wide')}
  ${grid(sections().map((s,i)=>btn(pages[i],`<i>${['📚','🎮','🏆','🐾'][i]}</i>${s}`,['mint','pink','','blue'][i])).join(''))}`;
  if(page==='round')return roundView();
- if(page==='finish')return '<h2>'+t('Round complete!','Tapos na ang laro!')+'</h2>'+btn('home',t('Home','Tahanan'),'gold');
+ if(page==='finish')return '<h2>'+'Round complete!'+'</h2>'+btn('home','Home','gold');
  const title=`<h2>${sections()[pages.indexOf(page)]}</h2>`;
- if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${t(['Carabao','Tarsier','Sea turtle'],['Kalabaw','Tarsier','Pawikan'])[i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
- if(page==='rewards')return title+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,t('First round','Unang laro')],[kid.stars>=20,t('20 stars','20 bituin')],[games.every((_,i)=>kid.done.includes(i)),t('All five games','Limang laro')],[kid.done.length===11,t('All activities','Lahat ng gawain')]].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
- return title+'<div class="stack">'+titles().map((s,i)=>(i<5)===(page==='play')?btn('start'+i,`<span>${symbols[i]}</span>${s} ${kid.done.includes(i)?'⭐':''}`,'list'):'').join('')+'</div>'
+ if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
+ if(page==='rewards')return title+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
+ return title+'<div class="stack">'+titles().map((s,i)=>isGame(i)===(page==='play')?btn('start'+i,`<span>${symbols[i]}</span>${s} ${kid.done.includes(i)?'⭐':''}`,'list'):'').join('')+'</div>'
 }
 const rand=n=>Math.floor(Math.random()*n);
 function mix(a){
  for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-function question(id,n=0,render=true){
- const level=kid.age-4,max=[5,10,15,20][level],count=level===0?2:level===1?3:4;
- let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
- if(id===2||id===7){
-  const pool=mix([0,1,2,3]);
-  const pattern=level<2?[0,1]:level===2?[0,0,1]:[0,1,2];
-  seq=Array.from({length:5},(_,j)=>pool[pattern[j%pattern.length]]);
-  answer=id===2?pool[pattern[5%pattern.length]]:pool[0];
-  options=mix(pool.slice(0,count))
- }else if(id===3||id===8){
-  if(b>=a)b++;
-  answer=n%2?Math.min(a,b):Math.max(a,b);options=[a,b]
- }else if([4,9,10].includes(id)){
-  operation=id===10||(id===4&&n%2)?'−':'+';
-  a=1+rand(max-1);b=1+rand(operation==='+'?max-a:a);
-  answer=operation==='+'?a+b:a-b
- }
- if(!options.length){
-  const pool=Array.from({length:max+1},(_,i)=>i).filter(v=>v!==answer&&(operation||v));
-  options=mix([answer,...mix(pool).slice(0,count-1)])
- }
- kid.round={id,n,a,b,answer,operation,options,seq,picked:0,miss:0};save();if(render)show('round')
-}
-const shape=x=>`<span role="img" aria-label="${shapes()[x]}" class="shape s${x}"></span>`;
-const shapes=()=>t(['circle','square','triangle','teardrop'],['bilog','parisukat','tatsulok','hugis-patak']);
-function promptText(){
- const {id,a,b,n,answer,operation}=kid.round;
- if(id===0)return t(`Pick ${a} mangoes.`,`Pumitas ng ${a} mangga.`);
- if(id===1)return t(`Catch number ${a}!`,`Hulihin ang bilang na ${a}!`);
- if(id===2)return t('Which shape comes next?','Anong hugis ang susunod?');
- if(id===3||id===8)return n%2?t('Which group has fewer?','Alin ang mas kaunti?'):t('Which group has more?','Alin ang mas marami?');
- if(id===5)return t(`Find number ${a}.`,`Hanapin ang bilang na ${a}.`);
- if(id===6)return t('How many coconuts?','Ilang niyog ang narito?');
- if(id===7)return t(`Find the ${shapes()[answer]}.`,`Hanapin ang ${shapes()[answer]}.`);
- return t(`What is ${a} ${operation==='+'?'plus':'minus'} ${b}?`,`Ano ang ${a} ${operation==='+'?'dagdagan ng':'bawasan ng'} ${b}?`)
-}
-const group=(n,s)=>`<div class="group">${Array.from({length:n},(_,i)=>`<i>${s}</i>`).join('')}</div>`;
-const guide=id=>[2,7].includes(id)?2:[0,1,5,6].includes(id)?1:0;
-function roundView(){
- const {id,n,a,b,options,seq,operation,miss,picked,answer}=kid.round;
- const fruit=id===3?'🍌':'🐚';
- let board='',choices='';
- if(id===0){
-  board=`🧺 ${picked} / ${a}`;
-  choices=`<div class="row">${btn('less','− 1','pick')+btn('more','🥭 +1','gold')}</div>${btn('check',t('Done','Tapos na'),'mint wide')}`
- }else if(id===3||id===8){
-  choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,fruit)+(miss||kid.age>5?v:''),'pick')).join('')+'</div>'
- }else{
-  if(id===2)board=seq.map(shape).join(' ')+' ?';
-  if(id===6)board=group(a,'🥥');
-  if(id===1)board='🎣 '+a;
-  if(id===5)board=group(a,'⭐');
-  if(operation)board=`${a} ${operation} ${b} = ?`;
-  if(id===7)board=shape(answer);
-  choices=`<div class="answers grid">${options.map(v=>btn('ans'+v,[2,7].includes(id)?shape(v):v,id===4?'balloon':id===1?'fish':'pick')).join('')}</div>`
- }
- const hint=miss?(id===0?(picked<a?t('Add more','Dagdagan pa'):t('Take some out','Bawasan pa')):t('Look for','Hanapin')+' '+([2,7].includes(id)?shape(answer):answer)):'';
- return `<div class="meter"><div style="width:${20*(n+1)}%"></div></div>
- <div class="row small"><span>${pet(guide(id),miss?'hint':'')}</span><b>${n+1} / 5</b>${icon('repeat','🔈',t('Repeat','Ulitin'))}</div>
- <section class="panel"><h2>${promptText()}</h2>
- ${board?`<div class="board">${board}</div>`:''}
- ${operation&&(kid.age<6||miss)?`<p>${'🟡'.repeat(operation==='+'?a:answer)}${operation==='+'?' + ':' '}${(operation==='+'?'🟢':'❌').repeat(b)}</p>`:''}
- <p role="status">${hint?'💡 '+hint:''}</p>${choices}</section>
- ${btn(id<5?'play':'learn','‹ '+sections()[id<5?1:0],'wide')}`
-}
-function answerNow(v,el){
- const r=kid.round;
- if(locked||!r)return;
- if(v!==r.answer){
-  if(db.fx)tone(294,.28);r.miss++;save();show('round');
-  speak(t('Try again.','Subukan ulit.'));return
- }
- locked=true;el.classList.add('right');kid.stars++;
- const {id,n}=r;
- kid.round=null;
- if(n===4&&!kid.done.includes(id))kid.done.push(id);
- if(n<4){
-  // Persist the next question before any celebration can be interrupted.
-  question(id,n+1,false)
- }else save();
- if(db.fx){tone(660);setTimeout(()=>tone(880,.32),130)}
- const msg=n===4?t('Round complete!','Tapos na ang laro!'):t('Great job!','Ang galing!');
- main.innerHTML=header()+`<section class="panel">${pet(guide(id),'yay')}<h2>${msg}</h2><p>⭐ +1</p>${n===4?`<p>${'⭐'.repeat(5)}</p><div class="stack">${btn('start'+id,t('Play again','Laruin ulit'),'gold')+btn('rewards',sections()[2],'mint')+btn('home',t('Home','Tahanan'))}</div>`:''}</section>`;
- speak(msg);
- if(n<4)timer=setTimeout(()=>show('round'),950);
- else{page='finish';locked=false}
-}
 function popup(html){
- modal.innerHTML=html+btn('close',t('Close','Isara'),'wide pick');
+ modal.innerHTML=html+btn('close','Close','wide pick');
  if(!modal.open)modal.showModal()
 }
 function settings(){
- popup(`<h2>${t('Parent settings','Para sa magulang')}</h2>Sipnayan v1.0${languages()}
- <div class="stack">${['voice','fx','music'].map((k,i)=>btn(k,t(['Voice','Effects','Music'],['Boses','Tunog','Musika'])[i]+' '+(db[k]?'✓':'—'),db[k]?'mint':'pick')).join('')}
- ${btn('install',t('How to install','Paano i-install'),'gold')+btn('refresh',t('Refresh app','I-refresh ang app'),'blue')}</div>`)
+ popup(`<h2>${'Parent settings'}</h2>Sipnayan v1.2
+ <div class="stack">${['fx','music'].map((k,i)=>btn(k,['Effects','Music'][i]+' '+(db[k]?'✓':'—'),db[k]?'mint':'pick')).join('')}
+ ${btn('install','How to install','gold')+btn('refresh','Refresh app','blue')}</div>`)
 }
 function profiles(){
- popup(`<h2>${t('Who’s playing?','Sino ang maglalaro?')}</h2><div class="stack small">${db.kids.map((p,i)=>btn('user'+i,pet(p.avatar)+esc(p.name)+' · '+p.age,'pick')).join('')}${btn('new','+ '+t('Add profile','Magdagdag',''),'gold')}</div>`)
+ popup(`<h2>${'Who’s playing?'}</h2><div class="stack small">${db.kids.map((p,i)=>btn('user'+i,pet(p.avatar)+esc(p.name)+' · '+p.age,'pick')).join('')}${btn('new','+ '+'Add profile','gold')}</div>`)
 }
 let gate;
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
  const act=el.dataset.a,num=Number(act.replace(/\D/g,''));
- if(locked&&act!=='home')return;
+ if(locked&&act!=='home'&&act!=='mute')return;
  try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();music()}ctx.resume()}catch{}
  if(db.fx)tone(520,.08);
  if(act==='close'){modal.close();return}
- if(act==='en'||act==='fil'){
-  db.lang=act;save();
-  if(page==='lang')show('new');else{show();settings()}return
- }
  if(act.startsWith('age')||act.startsWith('avatar')){
   if(act.startsWith('age'))age=num;else avatar=num;
   el.parentNode.querySelectorAll('button').forEach(b=>b.className=b===el?'selected':'pick');return
@@ -217,34 +113,43 @@ document.addEventListener('click',e=>{
  }
  if(act==='profiles')return profiles();
  if(act.startsWith('user')){kid=db.kids[num];db.active=num;save();show('home');return}
- if(act==='mute'){db.mute=!db.mute;window.speechSynthesis?.cancel();save();music();$('header').outerHTML=header();return}
+ if(act==='mute'){db.mute=!db.mute;save();music();$('header').outerHTML=header();return}
  if(act==='gate'){
   let a=12+rand(9),b=5+rand(6);gate=a+b;
-  popup(`<h2>${t('For parents','Para sa magulang')}</h2><p>${a} + ${b} = ?</p>${grid(mix([gate,gate-1,gate+2,gate+3]).map(n=>btn('gate'+n,n,'blue')).join(''))}`);return
+  popup(`<h2>${'For parents'}</h2><p>${a} + ${b} = ?</p>${grid(mix([gate,gate-1,gate+2,gate+3]).map(n=>btn('gate'+n,n,'blue')).join(''))}`);return
  }
  if(act.startsWith('gate'))return num===gate?settings():modal.close();
- if(['voice','music','fx'].includes(act)){
-  db[act]=!db[act];if(!db.voice)window.speechSynthesis?.cancel();music();save();settings();return
+ if(['music','fx'].includes(act)){
+  db[act]=!db[act];music();save();settings();return
  }
- if(act==='install')return popup(`<h2>${t('Install Sipnayan','I-install ang Sipnayan')}</h2><p>iPhone · Safari<br>${t('Share → Add to Home Screen → Add','Ibahagi → Add to Home Screen → Idagdag')}</p><p>Android · Chrome<br>⋮ → ${t('Install app or Add to Home screen','I-install ang app o Idagdag sa Home screen')}</p>${btn('settings','‹ '+t('Settings','Mga setting'),'wide gold')}`);
+ if(act==='install')return popup(`<h2>${'Install Sipnayan'}</h2><p>iPhone · Safari<br>${'Share → Add to Home Screen → Add'}</p><p>Android · Chrome<br>⋮ → ${'Install app or Add to Home screen'}</p>${btn('settings','‹ '+'Settings','wide gold')}`);
  if(act==='settings')return settings();
  if(act==='refresh'){refresh();return}
  if(act.startsWith('friend')){
-  kid.avatar=num;save();show();speak(t('Hello! I am ','Kumusta! Ako si ')+names[num]);toast('✓ '+names[num]);return
+  kid.avatar=num;save();show();toast('✓ '+names[num]);return
  }
  if(act==='resume')return kid.round?show('round'):question([6,5,9,4][kid.age-4]);
  if(act.startsWith('start')){
   if(kid.round?.id===num)return show('round');
-  if(kid.round)return popup(`<h2>${t('Start a new round?','Magsimula ulit?')}</h2><p>${t('Your stars are safe. This replaces the unfinished round.','Mananatili ang mga bituin mo. Papalitan ang naunang laro.')}</p>${btn('replace'+num,t('Start','Simulan'),'gold wide')}`);
+  if(kid.round)return popup(`<h2>${'Start a new round?'}</h2><p>${'Your stars are safe. This replaces the unfinished round.'}</p>${btn('replace'+num,'Start','gold wide')}`);
   return question(num)
  }
  if(act.startsWith('replace'))return question(num);
- if(act==='repeat'){if(db.mute||!db.voice)toast(t('Voice is off','Naka-off ang boses'));else speak(promptText(),true);return}
+ if(act==='addStep'||act==='subStep'){
+  if((act==='addStep')!==(kid.round.operation==='+'))return retry();
+  kid.round.stage=1;kid.round.miss=0;save();show('round');return
+ }
+ if(['left','right','trade','ride'].includes(act)){
+  const r=kid.round;
+  if(act==='left'||act==='right')r.pos=Math.max(0,Math.min(100,r.pos+(act==='left'?-1:1)));
+  else r.stage=1;
+  save();show('round');return
+ }
  if(act==='more'||act==='less'){
   const r=kid.round;r.picked=Math.min(20,Math.max(0,r.picked+(act==='more'?1:-1)));r.miss=0;save();
-  $('.board').textContent='🧺 '+r.picked+' / '+r.a;$('[role=status]').textContent='';speak(String(r.picked));return
+  $('.board').textContent='🧺 '+r.picked;$('[role=status]').textContent='';return
  }
- if(act==='check'||act.startsWith('ans'))return answerNow(act==='check'?kid.round.picked:num,el);
+ if(act==='check'||act.startsWith('ans'))return answerNow(act==='check'?(kid.round.id===12?kid.round.pos:kid.round.picked):num,el);
  if(act==='new'){age=4;avatar=0}
  show(act)
 });
@@ -254,11 +159,146 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-1.0');
+  const cache=await caches.open('sipnayan-1.2');
   await cache.addAll(['./','index.html','app.js','style.css','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
- }catch{toast(t('Check your connection','Tingnan ang koneksyon'))}
+ }catch{toast('Check your connection')}
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast(t('Offline setup unavailable','Hindi handa sa offline')));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('Offline setup unavailable'));
+if(failed)toast('Storage unavailable');
+const shape=x=>`<span role="img" aria-label="${shapes[x]}" class="shape s${x}"></span>`;
+const shapes=['circle','square','triangle','teardrop'];
+const group=(n,s)=>`<div class="group">${'<i>'.concat(s,'</i>').repeat(n)}</div>`;
+const guide=id=>[2,7,12,14].includes(id)?2:[0,1,5,6,20].includes(id)?1:0;
+function question(id,n=0,render=true){
+ const level=kid.age-4,max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
+ let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
+ if(id===2||id===7){
+  const pool=mix([0,1,2,3]);
+  const pattern=level<2?[0,1]:level===2?[0,0,1]:[0,1,2];
+  seq=Array.from({length:5},(_,j)=>pool[pattern[j%pattern.length]]);
+  answer=id===2?pool[pattern[5%pattern.length]]:pool[0];
+  options=mix(pool.slice(0,count))
+ }else if(id===3||id===8){
+  if(b>=a)b++;
+  answer=n%2?Math.min(a,b):Math.max(a,b);options=[a,b]
+ }else if([4,9,10,12,17,18,19].includes(id)){
+  operation=id===10||(id!==9&&n%2)?'−':'+';
+  const cap=id===19?Math.min(max,15):id===4?max:limit;
+  a=1+rand(cap-1);b=1+rand(operation==='+'?cap-a:a);
+  if(id===10){a=1+rand(cap);b=1+rand(a)}
+  if(id===12)b=Math.min(5,b);
+  if(id===17){
+   const tens=1+rand(Math.max(1,Math.floor(limit/10)-1));
+   const ones=rand(8);
+   if(operation==='−'){a=tens*10+ones;b=ones+1+rand(9-ones)}
+   if(operation==='+'){
+    a=tens*10-1-rand(8);b=10-a%10+(limit===10?0:rand(a%10));
+   }
+  }
+  answer=operation==='+'?a+b:a-b
+ }else if(id===11){
+  a=3+rand(limit-2);b=1+rand(a-1);answer=a-b
+ }else if(id===13){
+  a=10+rand(Math.min(99,Math.max(19,limit))-9);
+  answer=n%2?a%10:Math.floor(a/10)
+ }else if(id===14){
+  b=[2,5,10][rand(level?3:1)];a=b*rand(level?6:2);answer=a+4*b;options=mix([answer,...mix([a+2*b,a+3*b,a+5*b,a+6*b]).slice(0,count-1)])
+ }else if(id===15){
+  a=rand(limit+1);answer=a%2;options=[0,1]
+ }else if(id===16){
+  a=rand(limit+1);b=n===2?a:rand(limit+1);answer=a>b?0:a<b?1:2;options=[0,1,2]
+ }else if(id===20){
+  const pool=Array.from({length:max},(_,i)=>i+1);
+  options=mix(pool).slice(0,level<2?3:4);
+  seq=[...options].sort((x,y)=>n%2?y-x:x-y);answer=seq[0]
+ }
+ if(!options.length){
+  const ceiling=id===13?9:[0,1,5,6].includes(id)?max:100;
+  const pool=Array.from({length:ceiling+1},(_,i)=>i).filter(v=>v!==answer&&Math.abs(v-answer)<=5&&(operation||v||id===13));
+  options=mix([answer,...mix(pool).slice(0,count-1)])
+ }
+ kid.round={id,n,a,b,answer,operation,options,seq,picked:0,miss:0,stage:0,pos:a,net:[]};
+ save();if(render)show('round')
+}
+function lesson(r){
+ const {id,n,a,b,operation:op,stage,pos,seq,picked}=r,add=op==='+';
+ const sum=`${a} ${op} ${b} = ?`;
+ const countTip='Count each item once.';
+ const mathTip=add?'Count forward from the first number.':'Count back from the first number.';
+ switch(id){
+ case 0:return [`Pick ${a} mangoes.`,`🧺 ${picked}`,'Use + to pick one or − to put one back.'];
+ case 1:case 5:return [`${id===1?'Catch':'Find'} the number.`,group(a,id===1?'🐠':'⭐'),countTip];
+ case 2:return ['What comes next?',seq.map(shape).join(' ')+' ?','Find the part that repeats.'];
+ case 3:case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
+ case 6:return ['How many coconuts?',group(a,'🥥'),countTip];
+ case 7:return [`Find the ${shapes[r.answer]}.`,'',['Look for a round edge with no corners.','Look for four equal sides.','Count three straight sides.','Look for one point and a curved bottom.'][r.answer]];
+ case 11:return ['Find the missing part.',`<div class="bond"><strong>${a}</strong><br>╱　╲<br>${b}　?</div>`,'Take the known part away from the total.'];
+ case 12:{
+  const start=Math.max(0,Math.min(94,pos-3));
+  return [`Start at ${a}. Move ${b} steps ${add?'right':'left'}.`,`<div class="track">${Array.from({length:7},(_,i)=>`<span class="${start+i===pos?'here':''}">${start+i}</span>`).join('')}</div>`,'Each tap moves one space.']
+ }
+ case 13:return [`Which digit is in the ${n%2?'ones':'tens'} place?`,a,'Read from the right. Ones come first, then tens.'];
+ case 14:return [`Count by ${b}s. What comes next?`,[a,a+b,a+2*b,a+3*b,'?'].join(' · '),`Add ${b} to the last number.`];
+ case 15:return ['Odd or even?',a,'Can you make pairs without leaving one out?'];
+ case 16:return ['Choose the sign.',`${a} □ ${b}`,'The open side faces the bigger number. Use = for a tie.'];
+ case 17:{
+  const ones=add?a%10+b:a%10,tens=Math.floor(a/10);
+  const bars=tens+(stage?(add?1:-1):0),dots=ones+(stage?(add?-10:10):0);
+  return [add?'Make a ten.':'Break up a ten.',`<div>${sum}<div class="blocks">${'<i></i>'.repeat(bars)}${'<b></b>'.repeat(dots)}</div><small>${stage?(add?'Now count the tens and ones.':`Now take away ${b} ones.`):(add?'Both groups together':'Start with the first number')}</small></div>`,'One long bar is worth ten dots.']
+ }
+ case 18:return [`Mia has ${a} shells. She ${add?'gets':'gives away'} ${b}${add?' more':''}. How many does she have now?`,stage?sum:'🐚',[mathTip,'Does Mia have more or fewer now?'][stage?0:1]];
+ case 19:return ['How many riders are on the jeepney now?',`<div>🚐 ${a} riders<br><small>${b} get ${add?'on':'off'}.</small>${stage?'<div class="riders">'+group(a,'🙂')+'</div>':''}</div>`,add?'Count the new riders too.':'Count back once for each rider who leaves.'];
+ case 20:return [n%2?'Catch fish from biggest to smallest.':'Catch fish from smallest to biggest.',`🎣 ${r.net.join(' · ')||'…'}`,'Compare the numbers still in the water.'];
+ default:return ['Solve it.',sum,mathTip]
+ }
+}
+function roundView(){
+ const r=kid.round,{id,n,options,miss,stage}=r;
+ const [prompt,board,hint]=lesson(r);
+ let choices='';
+ if(id===0||id===12){
+  choices=`<div class="row">${id===0?btn('less','− 1','pick')+btn('more','🥭 +1','gold'):btn('left','←','blue')+btn('right','→','blue')}</div>${btn('check','Done','mint wide')}`
+ }else if(id===3||id===8){
+  choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,id===3?'🍌':'🐚'),'pick')).join('')+'</div>'
+ }else if(id===17&&!stage)choices=btn('trade',r.operation==='+'?'Trade 10 ones for 1 ten':'Trade 1 ten for 10 ones','wide gold');
+ else if(id===18&&!stage)choices=grid(btn('addStep','Add','mint')+btn('subStep','Subtract','blue'));
+ else{
+  const label=v=>[2,7].includes(id)?shape(v):id===15?['Even','Odd'][v]:id===16?['&gt;','&lt;','='][v]:v;
+  choices=`<div class="answers grid">${options.filter(v=>id!==20||!r.net.includes(v)).map(v=>btn('ans'+v,label(v),id===4?'balloon':[1,20].includes(id)?'fish':'pick')).join('')}</div>`;
+  if(id===19&&!stage)choices+=btn('ride','Show riders','wide gold')
+ }
+ return `<div class="meter"><div style="width:${20*(n+1)}%"></div></div>
+ <div class="row small"><span>${pet(guide(id),miss?'hint':'')}</span><b>${n+1} / 5</b></div>
+ <section class="panel"><h2>${prompt}</h2>
+ ${board!==''?`<div class="board">${board}</div>`:''}
+ <p role="status">${miss?'💡 '+hint:''}</p>${choices}</section>
+ ${btn(isGame(id)?'play':'learn','‹ '+sections()[isGame(id)?1:0],'wide')}`
+}
+function retry(){
+ if(db.fx)tone(294,.28);
+ kid.round.miss++;save();show('round')
+}
+function answerNow(v){
+ const r=kid.round;
+ if(locked||!r)return;
+ if(v!==r.answer)return retry();
+ if(r.id===20){
+  r.net.push(v);
+  if(r.net.length<r.seq.length){
+   r.answer=r.seq[r.net.length];r.miss=0;save();show('round');
+   if(db.fx)tone(680,.25);return
+  }
+ }
+ locked=true;kid.stars++;
+ const {id,n}=r;
+ kid.round=null;
+ if(n===4&&!kid.done.includes(id))kid.done.push(id);
+ if(n<4)question(id,n+1,false);else save();
+ if(db.fx)[523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>{if(locked&&db.fx)tone(f,.46)},i*160));
+ const confetti=Array.from({length:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div><section class="panel" role="status">${pet(guide(id),'yay')}<h2>${n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${n===4?`<p>⭐⭐⭐⭐⭐</p><div class="stack">${btn('start'+id,'Play again','gold')+btn('rewards','Rewards','mint')+btn('home','Home')}</div>`:''}</section>`;
+ window.scrollTo(0,0);
+ timer=setTimeout(()=>{if(n<4)show('round');else{page='finish';locked=false}},2300)
+}
 show();
-if(failed)toast(t('Storage unavailable','Hindi ma-save ang laro'));

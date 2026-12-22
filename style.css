@@ -62,3 +62,16 @@ input{max-width:100%;padding:14px;border:2px solid #94c9cb;border-radius:16px;wi
 .shape{display:inline-block;width:1em;height:1em;background:#f58655;vertical-align:middle}
 .s0{border-radius:50%;background:#348ede}.s2{clip-path:polygon(50% 0,100% 100%,0 100%);background:#14846e}.s3{transform:rotate(45deg) scale(.8);background:#9862dd;border-radius:50% 50% 0 50%}
 @media(max-height:700px){.hero .pet{width:135px}.grid button{padding:7px 3px}.panel{padding:12px}h2{font-size:21px}.small .pet{width:60px}header{margin-bottom:10px}}
+.track{display:grid;grid-template-columns:repeat(7,1fr);width:100%;font-size:clamp(15px,4.7vw,22px);border-bottom:3px solid var(--ink)}
+.track span{padding:12px 0;border-radius:10px 10px 0 0}
+.track span:after{content:"";display:block;height:8px;width:2px;background:currentColor;margin:4px auto -12px}
+.here{background:#ffda55}
+.blocks{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:center;margin:15px auto;max-width:230px}
+.blocks i,.blocks b{width:14px;height:14px;border-radius:3px;background:#eb884b}
+.blocks i{height:99px;background:repeating-linear-gradient(#178e86 0 9px,#fff 9px 10px)}
+.board small{font-size:18px;display:block}
+.riders{margin:12px auto;display:flex;justify-content:center}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+.confetti i{position:absolute;top:-22px;width:10px;height:17px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translate(24px,110vh) rotate(700deg)}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
