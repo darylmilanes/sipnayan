@@ -226,3 +226,11 @@ dialog .dismiss{background:#33415f;color:white;margin-top:18px;box-shadow:0 4px 
 @media(prefers-reduced-motion:reduce){.canvasPaint i,.paintMix .swatch{display:none}.orchard .basket{transition:none}}
 .panel[inert] .prize{display:none}
 .panel:has(.paint) .scene{height:122px}
+.canvas{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);aspect-ratio:1.25;margin:12px auto;overflow:hidden;border:5px solid white;border-radius:26px;max-width:420px}
+.canvas button,.canvas span{display:grid;place-items:center;min-height:0;background:transparent;color:#ffffffa0;border:1px dashed #ffffff78;border-radius:12px;box-shadow:none;padding:0;font-size:clamp(30px,9vw,52px)}
+.scene0{background:radial-gradient(circle at 80% 20%,#ffed9a 9%,transparent 10%),linear-gradient(#73d9fb 50%,#14b8be 50% 70%,#fbd88a 71%)}
+.scene1{background:radial-gradient(ellipse at 10% 95%,#6bc579 44%,transparent 45%),radial-gradient(ellipse at 100% 90%,#47aa79 48%,transparent 49%),linear-gradient(#bbeeff,#fff1c6)}
+.scene2{background:radial-gradient(circle at 20% 22%,#fff9db 9%,transparent 10%),linear-gradient(#222750,#805fbc 72%,#33457c 73%)}
+.tray{display:grid;grid-template-columns:repeat(5,1fr);max-height:148px;gap:6px;overflow:auto;overscroll-behavior:contain;padding:4px 0 9px}
+.tray button{padding:0;font-size:30px;box-shadow:none}
+.exhibit span{border:0;animation:stickerPop .75s calc(var(--i)*70ms) both}

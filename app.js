@@ -4,7 +4,7 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=!['2.3','2.4','2.5'].includes(db.release);db.release='2.5';
+const upgrading=!['2.3','2.4','2.5','2.6'].includes(db.release);db.release='2.6';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -114,6 +114,8 @@ function show(next=page){
  if(page==='round')animateQuestion(kid.round);else lastItem=null;
 }
 function view(){
+ if(page==='studio'&&completeSet())return studio();
+ if(page==='finale'&&completeSet())return finale();
  if(page==='map')return journey();
  if(page==='collection')return collection();
  const hero=`<div class="hero">${kid?dressed():pet(0)}</div>`;
@@ -126,7 +128,9 @@ function view(){
  if(page==='home'){
   const id=focusId();
   return `<h1>Sipnayan</h1>${hero}<h2>Hi, I’m ${names[kid.avatar]}!</h2>
-  ${btn('resume',(kid.round?'Continue':'▶ Play')+' · '+titles()[id],'gold wide')}
+  ${btn('shuffle','🎲 Quick Play','gold wide')}
+  ${completeSet()?btn('studio','✨ My sticker scene','wide mint'):''}
+  ${kid.round?btn('resume','Continue · '+titles()[id],'wide pick'):''}
   ${grid(btn('map','<i>🗺️</i>Adventure map','mint')+btn('rewards','<i>🏆</i>Rewards','blue'))}
   ${btn('friends','🐾 Friends','wide')}`
  }
@@ -154,7 +158,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.5</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.6</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -194,6 +198,7 @@ document.addEventListener('click',e=>{
   sounds.sync();if(act!=='check'&&!act.startsWith('ans'))sounds.effect(act==='less'?'low':'tap')
  }
  if((act.startsWith('start')||act.startsWith('replace'))&&!available(num))return toast('Finish the next game first.');
+ if(kid&&studioAction(act,num))return;
  if(action2(act,num))return;
  if(act==='close'){modal.close();return}
  if(act.startsWith('age')||act.startsWith('avatar')){
@@ -224,9 +229,13 @@ document.addEventListener('click',e=>{
  if(/^friend[0-2]$/.test(act)){
   kid.avatar=num;save();show();toast('✓ '+names[num]);return
  }
- if(act==='resume'){daily();return kid.round?show('round'):question(focusId())}
+ if(act==='resume'){if(kid.round)kid.round.quick=false;daily();return kid.round?show('round'):question(focusId())}
  if(act.startsWith('start')){
-  if(kid.round?.id===num)return show('round');
+  if(kid.round?.id===num){kid.round.quick=false;save();return show('round')}
+  if(kid.paused?.[num]){
+   if(kid.round)kid.paused[kid.round.id]=kid.round;
+   kid.round=kid.paused[num];delete kid.paused[num];kid.round.quick=false;save();return show('round')
+  }
   if(kid.round)return popup(`<h2>${'Start a new round?'}</h2><p>${'Your stars are safe. This replaces the unfinished round.'}</p>${btn('replace'+num,'Start','gold wide')}`);
   return question(num)
  }
@@ -255,7 +264,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.5');
+  const cache=await caches.open('sipnayan-2.6');
   await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -276,68 +285,124 @@ function itemKey(r){
  if([7,37,38,39].includes(id))return String(answer);
  if(id===13)return a+':'+r.n%2;
  if(id===27||id===32)return data.join(',');
+ if(id===26)return q.match(/\d+/g).join(',');
  if(id===23||id===22||id===24||id===25)return (q+' '+board).match(/\d+/g).join(',');
  if(id>=21)return q+'|'+board;
  return [a,operation,b].join(':')
 }
+// A pool entry identifies the math task. Shuffling answer buttons, changing
+// fruit, or swapping left and right baskets does not make a new question.
+const decks=new Map();
+function poolFor(id,n,L){
+ const variant=id===36?n:[4,12,13,17,18,19,20,21].includes(id)?n%2:id===16?+(n===2):[29,30,31].includes(id)?(n?n%2+1:0):0;
+ const tag=[id,L,variant,new Date().getFullYear()].join('/');
+ if(decks.has(tag))return decks.get(tag);
+ const deck=[],max=[5,10,15,20][L],limit=[10,20,50,100][L];
+ const add=(...args)=>deck.push(args);
+ const range=(end,fn,start=1)=>{for(let i=start;i<=end;i++)fn(i)};
+ if([0,1,5,6,37].includes(id))range(id===37?Math.min(max,10):max,add);
+ else if(id===2||id===20){
+  const size=id===2?(L===3?3:2):(L<2?3:4);
+  function visit(list,from){
+   if(list.length===size){deck.push(list);return}
+   range(id===2?4:max,v=>{if(!list.includes(v))visit([...list,v],id===2?0:v+1)},from)
+  }
+  visit([],id===2?0:1)
+ }else if(id===3)range(Math.max(4,L+3),a=>range(a-1,d=>add(a,d)),2);
+ else if([7,38,39].includes(id))range(id===38?5:4,add,0);
+ else if(id===8)range(max,a=>range(a-1,b=>add(a,b)));
+ else if([4,9,10,12,18,19].includes(id)){
+  const plus=id===9||(id!==10&&n%2===0),cap=id===19?Math.min(max,15):id===4?max:limit;
+  range(cap-(id===10?0:1),a=>range(Math.min(id===12?5:cap,plus?cap-a:a),b=>add(a,b)))
+ }else if(id===11)range(limit,a=>range(a-1,b=>add(a,b)),3);
+ else if(id===13)range(Math.min(99,Math.max(19,limit)),add,10);
+ else if(id===14)for(const step of (L?[2,5,10]:[2]))range(5,i=>add(i*step,step),0);
+ else if(id===15)range(limit,add,0);
+ else if(id===16)range(limit,a=>{if(n===2)add(a,a);else range(limit,b=>{if(a!==b)add(a,b)},0)},0);
+ else if(id===17)range(Math.max(1,limit/10-1),t=>range(7,o=>{
+  if(n%2)range(9,b=>add(10*t+o,b),o+1);
+  else range(limit===10?o+1:9,b=>add(10*t-1-o,b),o+1)
+ },0));
+ else if(id===21)for(const v of (n%2?pesos.slice(4,6+L*2):pesos.slice(0,4)))range(L+2,k=>add(v,k));
+ else if(id===22)range(max*2+10*L,add,2+10*L);
+ else if(id===24)range([10,20,50,100][L]-1,add);
+ else if(id===27)range(12,h=>[0,30,15,45].slice(0,L+1).forEach(m=>add(h,m)));
+ else if(id===28)range(11,m=>range(new Date(new Date().getFullYear(),m+1,0).getDate(),d=>add(m,d)),0);
+ else if(id===32)for(const b of [2,4,3,6].slice(0,Math.max(3,L+1)))range(b-1,a=>add(a,b));
+ else if([33,34,35].includes(id))range(L+3,a=>range(L+3,b=>add(a,b)),2);
+ else if(id===36||([29,30,31].includes(id)&&!n))add(n);
+ else range(max,a=>range(max,b=>{if(!([29,30,31].includes(id)&&n%2&&a===b))add(a,b)}));
+ decks.set(tag,deck);return deck
+}
+function pickTask(id,n,level,seen){
+ const deck=poolFor(id,n,level);
+ const memory=(kid.history??={})[id]??={used:[],review:[],rounds:0};
+ const recent=new Map(memory.used.map((key,i)=>[key,i]));
+ const due=memory.review.length>0&&memory.rounds%3===2&&n===3;
+ const order=mix(Array.from(deck.keys()));
+ let best,rank=Infinity;
+ for(const i of order){
+  const r=generateItem(id,n,level,deck[i]),key=itemKey(r);
+  if(seen.includes(key))continue;
+  const age=recent.get(key);
+  const review=due&&memory.review.includes(key)&&age!==undefined&&age<recent.size-5;
+  const score=review?-2:age===undefined?-1:Math.floor(age/3);
+  if(score<rank){best=r;rank=score}
+  if(score===-2||(!due&&score===-1))break;
+ }
+ if(!best)throw Error('No eligible task for '+id);
+ return best
+}
+function rememberTask(r){
+ const memory=(kid.history??={})[r.id]??={used:[],review:[],rounds:0};
+ const key=r.seen?.at(-1)??itemKey(r);
+ memory.used=memory.used.filter(k=>k!==key);memory.used.push(key);
+ memory.review=memory.review.filter(k=>k!==key);
+ if(r.help||r.miss)memory.review.push(key);
+ if(r.n===4)memory.rounds++
+}
+
 function question(id,n=0,render=true,seen=[]){
  if(!n){kid.opened??=[];if(!kid.opened.includes(id))kid.opened.push(id)}
  const level=difficulty(id);
- let r,key;
- do{
-  r=generateItem(id,n,level);
-  key=itemKey(r)
- }while(seen.includes(key));
+ const r=pickTask(id,n,level,seen),key=itemKey(r);
  r.seen=[...seen,key];
  kid.round=r;
  save();if(render)show('round')
 }
-function generateItem(id,n,level){
+function generateItem(id,n,level,task=poolFor(id,n,level)[rand(poolFor(id,n,level).length)]){
  const max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
- if(id>=21)return makeExtra(id,n,level)
- let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
+ if(id>=21)return makeExtra(id,n,level,task)
+ let [a,b]=task,answer=a,options=[],seq=[],operation='';
  if(id===3){
-  answer=2+rand(Math.max(3,level+2));
-  const shift=(rand(2)?1:-1)*(1+rand(answer-1));
+  answer=a;
+  const shift=(rand(2)?1:-1)*b;
   a=answer+shift;b=answer-shift;options=[answer]
  }else if(id===2||id===7){
-  const pool=mix([0,1,2,3,4]);
+  const pool=[...task,...mix([0,1,2,3,4].filter(v=>!task.includes(v)))];
   const pattern=level<2?[0,1]:level===2?[0,0,1]:[0,1,2];
   seq=Array.from({length:5},(_,j)=>pool[pattern[j%pattern.length]]);
   answer=id===2?pool[pattern[5%pattern.length]]:pool[0];
   options=mix(pool.slice(0,count))
  }else if(id===8){
-  if(b>=a)b++;
+  if(rand(2))[a,b]=[b,a];
   answer=n%2?Math.min(a,b):Math.max(a,b);options=[a,b]
  }else if([4,9,10,12,17,18,19].includes(id)){
   operation=id===10||(id!==9&&n%2)?'−':'+';
-  const cap=id===19?Math.min(max,15):id===4?max:limit;
-  a=1+rand(cap-1);b=1+rand(operation==='+'?cap-a:a);
-  if(id===10){a=1+rand(cap);b=1+rand(a)}
-  if(id===12)b=Math.min(5,b);
-  if(id===17){
-   const tens=1+rand(Math.max(1,Math.floor(limit/10)-1));
-   const ones=rand(8);
-   if(operation==='−'){a=tens*10+ones;b=ones+1+rand(9-ones)}
-   if(operation==='+'){
-    a=tens*10-1-rand(8);b=10-a%10+(limit===10?0:rand(a%10));
-   }
-  }
   answer=operation==='+'?a+b:a-b
  }else if(id===11){
-  a=3+rand(limit-2);b=1+rand(a-1);answer=a-b
+  answer=a-b
  }else if(id===13){
-  a=10+rand(Math.min(99,Math.max(19,limit))-9);
+
   answer=n%2?a%10:Math.floor(a/10)
  }else if(id===14){
-  b=[2,5,10][rand(level?3:1)];a=b*rand(6);answer=a+4*b;options=mix([answer,...mix([a+2*b,a+3*b,a+5*b,a+6*b]).slice(0,count-1)])
+  answer=a+4*b;options=mix([answer,...mix([a+2*b,a+3*b,a+5*b,a+6*b]).slice(0,count-1)])
  }else if(id===15){
-  a=rand(limit+1);answer=a%2;options=[0,1]
+  answer=a%2;options=[0,1]
  }else if(id===16){
-  a=rand(limit+1);b=n===2?a:rand(limit+1);answer=a>b?0:a<b?1:2;options=[0,1,2]
+  answer=a>b?0:a<b?1:2;options=[0,1,2]
  }else if(id===20){
-  const pool=Array.from({length:max},(_,i)=>i+1);
-  options=mix(pool).slice(0,level<2?3:4);
+  options=mix([...task]);
   seq=[...options].sort((x,y)=>n%2?y-x:x-y);answer=seq[0]
  }
  if(!options.length){
@@ -438,11 +503,11 @@ function drop(e){
  }
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,drop);
-function unlockScene(stop,next,reward){
+function unlockScene(stop,next,reward,quick){
  const end=next===undefined,place=end?null:places[zone(next)];
  return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p>${reward}<div class="parade">${[0,1,2].map(i=>pet(i,'yay')).join('')}</div>
  <div class="reveal land${end?5:zone(next)}"><b>${end?'All adventures complete!':'New adventure unlocked!'}</b><div class="postcard">${end?'🏅':place[0]}</div><h2>${end?'Island champion':place[1]}</h2><p>${end?'You finished every trail in Sipnayan!':place[2]}</p></div>
- ${end?btn('map','See my map','wide gold'):btn('start'+next,'Explore '+place[1]+' →','wide gold')}</section>`
+ ${quick||end?finishButtons(stop[3].at(-1),quick):btn('start'+next,'Explore '+place[1]+' →','wide gold')}</section>`
 }
 
 function roundView(){
@@ -591,24 +656,30 @@ function answerNow(v,button){
    r.answer=r.seq[r.net.length];r.miss=0;save();show('round');
    sounds.effect('tap');return
   }
+  // Replace the last flying fish with the same settled slot as earlier picks.
+  main.innerHTML=header()+roundView()
  }
  locked=true;
  const wait=confirmChoice(r,button);
- album(kid);kid.stars++;record(r);
- const {id,n}=r;
+ album(kid);kid.stars++;rememberTask(r);record(r);
+ const {id,n,quick}=r;
+ if(n===4){
+  kid.lastGame=id;
+  if(quick)(kid.rotation??=[]).push(id)
+ }
  kid.round=null;
  const fresh=n===4&&!kid.done.includes(id);
  if(fresh)kid.done.push(id);
  const stop=places[zone(id)],cleared=n===4&&stop[3].every(i=>kid.done.includes(i));
  const grand=fresh&&cleared;
  const reward=n===4?award():'';
- if(n<4)question(id,n+1,false,r.seen||[itemKey(r)]);else save();
+ if(n<4){question(id,n+1,false,r.seen||[itemKey(r)]);kid.round.quick=!!quick}save();
  if(wait){timer=setTimeout(celebrate,wait);return}
  celebrate();
  function celebrate(){
  sounds.effect(grand?'triumph':'win');
  const confetti=Array.from({length:grand?86:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
- main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel(),reward):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+fmt(kid.stars)+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${reward}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`);
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div>`+(grand?unlockScene(stop,nextLevel(),reward,quick):`<section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+fmt(kid.stars)+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${reward}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${finishButtons(id,quick)}</div>`:''}</section>`);
  window.scrollTo(0,0);
  if(n<4){timer=setTimeout(()=>show('round'),2300);return}
  page='finish';
@@ -623,7 +694,8 @@ function answerNow(v,button){
   main.appendChild(spotlight);
   timer=setTimeout(()=>{
    spotlight.remove();locked=false;
-   if(panel)panel.inert=false
+   if(panel)panel.inert=false;
+   if(quick&&!completeSet())quickPlay()
   },3000)
  },2200)
  }

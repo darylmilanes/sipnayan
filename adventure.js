@@ -80,23 +80,23 @@ const pesos=[1,5,10,20,50,100,200,500,1000];
 const paints=['red','yellow','blue','orange','green','purple','white','pink','light blue'];
 const inks=['#df303d','#ffdc20','#2568db','#ff8621','#179755','#8a45cf','#ffffff','#ff99c8','#85dafa'];
 function swatch(i){return '<span class="swatch" role="img" aria-label="'+paints[i]+'" style="background:'+inks[i]+'"></span>'}
-function makeExtra(id,n,L){
+function makeExtra(id,n,L,task=poolFor(id,n,L)[rand(poolFor(id,n,L).length)]){
  const max=[5,10,15,20][L],pick=a=>a[rand(a.length)];
- let a=1+rand(max),b=1+rand(max),q='',board='',hint='',answer=0,labels=[],options=[],unit='',data=[];
+ let [a,b]=task,q='',board='',hint='',answer=0,labels=[],options=[],unit='',data=[];
  const food=pick(foods),m=season();
  switch(id){
  case 21:{
-  const bank=n%2===1,values=bank?pesos.slice(4,6+L*2):pesos.slice(0,4);
-  const value=pick(values);answer=1+rand(L+2);
+  const bank=n%2===1;
+  const value=a;answer=b;
   q=`How many ₱${fmt(value)} ${bank?'bills':'coins'} make ₱${fmt(value*answer)}?`;
   board=bank?'💵':'🪙';hint=`Keep adding ₱${fmt(value)} until you reach the total.`;break
  }
  case 22:
-  answer=a+b+L*10;q=`Pay exactly ₱${answer} for the ${food}.`;hint='Start with the largest coin or bill that fits.';break;
+  answer=a;q=`Pay exactly ₱${answer} for the ${food}.`;hint='Start with the largest coin or bill that fits.';break;
  case 23:
   q='How much do both items cost?';board=`${food} ₱${a} + ${pick(foods.filter(f=>f!==food))} ₱${b}`;answer=a+b;hint='Add the two prices.';unit='₱';break;
  case 24:{
-  const cash=[10,20,50,100][L];a=1+rand(cash-1);q=`${productPhrase(food,true)} costs ₱${a}. The customer pays ${money(cash)}. How much change should you give back?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
+  const cash=[10,20,50,100][L];q=`${productPhrase(food,true)} costs ₱${a}. The customer pays ${money(cash)}. How much change should you give back?`;answer=cash-a;hint='Count up from the price to the amount paid.';unit='₱';break
  }
  case 25:
   q=`You had ₱${a+b}. You spent ₱${a} on ${productPhrase(food)}. Which item can you still buy?`;
@@ -104,13 +104,13 @@ function makeExtra(id,n,L){
  case 26:
   q=`At the town market, Ana packs ${quantity(a,'mango','mangoes')} and ${quantity(b,'banana')}. How many pieces of fruit does she pack in all?`;answer=a+b;board='🥭 🍌';hint='Count both kinds of fruit together.';break;
  case 27:{
-  a=1+rand(12);b=pick([0,30,15,45].slice(0,L+1));data=[a,b];
+  data=[a,b];
   const time=h=>`${(h-1)%12+1}:${String(b).padStart(2,'0')}`;
   q='What time does the clock show?';labels=[time(a),time(a+1),time(a+2),time(a+3)];hint='Read the short hand for hours. Count by fives for the long hand.';break
  }
  case 28:{
-  const year=new Date().getFullYear(),month=rand(12),date=new Date(year,month,1),days=new Date(year,month+1,0).getDate();
-  a=1+rand(days);const day=(date.getDay()+a-1)%7;
+  const year=new Date().getFullYear(),month=task[0],date=new Date(year,month,1),days=new Date(year,month+1,0).getDate();
+  a=task[1];const day=(date.getDay()+a-1)%7;
   const week=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   q=`What day of the week is ${date.toLocaleString('en-US',{month:'long'})} ${a}, ${year}?`;
   data=[date.getDay(),days,a];labels=[week[day],week[(day+1)%7],week[(day+6)%7]];hint='Follow the date up to the top of its column.';break
@@ -131,28 +131,28 @@ function makeExtra(id,n,L){
   break
  }
  case 32:
-  b=pick([2,4,3,6].slice(0,Math.max(3,L+1)));a=1+rand(b-1);q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count the yellow pieces first. Then count all equal pieces.';break;
+  q='What fraction of the rice cake is yellow?';data=[a,b];labels=[a+'/'+b,b+'/'+b,a+'/'+(b+1)];hint='Count the yellow pieces first. Then count all equal pieces.';break;
  case 33:case 34:case 35:
-  a=2+rand(L+2);b=1+rand(L+3);
+
   q=id===33?`Share ${a*b} bananas equally among ${a} friends. How many bananas does each friend get?`:id===34?`There are ${a} groups of ${quantity(b,'pineapple')}. How many pineapples are there in all?`:`${a*b} ÷ ${a} = ?`;
   answer=id===34?a*b:b;data=[a,b];hint=id===34?'Add the same amount for each group.':'Give one to each group. Keep going until none are left.';break;
  case 36:
   q='Pick a '+['triangle for the roof','square for the wall','rectangle for the door','circle for the window','rectangle for the steps'][n]+'.';
   labels=['▲','■','▬','●'];answer=[0,1,2,3,2][n];hint='Count the straight sides. Compare their lengths.';break;
  case 38:{
-  const colors=mix([0,1,2,3,4,5]).slice(0,Math.min(4,L+2));
+  const colors=[a,...mix([0,1,2,3,4,5].filter(v=>v!==a)).slice(0,Math.min(3,L+1))];
   answer=colors[0];options=mix(colors);q='Find the '+paints[answer]+' paint.';
   hint=['Think of a ripe tomato.','Think of a ripe banana.','Think of a clear sky.','Think of a carrot.','Think of a leaf.','Think of an eggplant.'][answer];break
  }
  case 39:{
   const recipes=[[0,1,3],[1,2,4],[0,2,5],[0,6,7],[2,6,8]];
-  const recipe=pick(recipes);data=mix(recipe.slice(0,2));answer=recipe[2];
+  const recipe=recipes[a];data=mix(recipe.slice(0,2));answer=recipe[2];
   options=mix([answer,...mix([3,4,5,7,8].filter(v=>v!==answer)).slice(0,2)]);q='Mix these paints. What color do you get?';
   hint=['Think of a pumpkin.','Think of grass.','Think of grapes.','','White makes red lighter.','White makes blue lighter.'][answer-3];break
  }
  case 37:
   const target=new Date().getMonth()===11?'⭐':'🌸';
-  answer=1+rand(Math.min(max,10));
+  answer=a;
   q=m+'! Count only the '+(target==='⭐'?'stars.':'flowers.');
   data=mix([...Array(answer).fill(target),...Array(2+rand(4)).fill('🎈')]);
   hint='Skip the balloons. Count the other pictures.';break
@@ -233,7 +233,7 @@ function award(){
 }
 function collection(){
  const book=album(kid),count=book.filter(Boolean).length;
- return `<h2>Sticker collection</h2><section class="panel"><b>${count} of ${stickers.length} collected</b>
+ return `<h2>Sticker collection</h2>${completeSet()?btn('studio','✨ Make a sticker scene','wide gold'):''}<section class="panel"><b>${count} of ${stickers.length} collected</b>
  <p>Finish five questions to earn a surprise sticker!</p>
  <div class="album">${stickers.map((s,i)=>book[i]?`<div class="stamp ${i===kid.latest?'latest':''}">${s}${book[i]>1?'<small>×'+fmt(book[i])+'</small>':''}</div>`:'<div class="stamp blank">?</div>').join('')}</div></section>`
 }
@@ -322,7 +322,7 @@ function parseBackup(str){
   if(p.day?.date===dateKey()&&int(p.day.id,route.length-1))k.day={date:p.day.date,id:p.day.id,done:!!p.day.done};
   if(Array.isArray(p.stamps))k.stamps=stickers.map((_,i)=>int(p.stamps[i],1e9)?p.stamps[i]:0);
   if(int(p.latest,stickers.length-1))k.latest=p.latest;
-  album(k);
+  album(k);restoreLearning(p,k);
   k.opened=Array.isArray(p.opened)?p.opened.filter(i=>int(i,route.length-1)):[];return k
  })
 }
@@ -336,6 +336,100 @@ function chooseBackup(){
  };
  input.click()
 }
+function completeSet(){
+ return route.every(id=>kid.done.includes(id))&&stickers.every((_,i)=>album(kid)[i]>0)
+}
+function quickPlay(){
+ const remaining=route.filter(id=>!kid.done.includes(id));
+ const pool=remaining.length?remaining:route;
+ let choices=pool.filter(id=>!kid.rotation?.includes(id));
+ if(!choices.length){kid.rotation=[];choices=[...pool]}
+ const avoid=kid.round?.id??kid.lastGame;
+ const others=choices.filter(id=>id!==avoid);
+ if(others.length)choices=others;
+ const id=choices[rand(choices.length)];
+ if(kid.round?.id===id){kid.round.quick=true;save();show('round');return}
+ if(kid.round)(kid.paused??={})[kid.round.id]=kid.round;
+ if(kid.paused?.[id]){
+  kid.round=kid.paused[id];delete kid.paused[id];kid.round.quick=true;save();show('round')
+ }else{
+  question(id,0,false);kid.round.quick=true;save();show('round')
+ }
+}
+function finishButtons(id,quick){
+ if(completeSet())return btn('studio','✨ Make a sticker scene','gold wide');
+ if(quick)return '<p>Get ready for the next game!</p>';
+ const next=nextLevel();
+ return (next===undefined?btn('shuffle','🎲 Quick Play','gold'):btn('start'+next,'Next · '+titles()[next],'mint'))+btn('start'+id,'Play again','gold')
+}
+const scenes=['Beach','Garden','Night sky'];
+let chosen=-1,resetGate=null;
+function studio(){
+ const art=kid.art??={theme:0,tiles:[]};
+ return `<h2>My sticker scene</h2><p>Tap a sticker, then tap a spot. Tap a placed sticker to put it back.</p>
+ <div class="row">${scenes.map((s,i)=>btn('theme'+i,s,i===art.theme?'gold':'pick')).join('')}</div>
+ <div class="canvas scene${art.theme}">${Array.from({length:16},(_,i)=>{
+  const x=art.tiles[i];
+  return `<button data-a="spot${i}" aria-label="${stickers[x]||'Empty spot'} ${i+1}">${stickers[x]||'·'}</button>`
+ }).join('')}</div>
+ <div class="tray">${stickers.map((s,i)=>art.tiles.includes(i)?'':btn('stamp'+i,s,i===chosen?'gold':'pick')).join('')}</div>
+ ${btn('display','Show my scene','wide mint')}`
+}
+function finale(){
+ const art=kid.art;
+ return `<h2>🏆 Island champion!</h2><p>${esc(kid.name)} · ${stickers.length} stickers collected</p>
+ <div class="canvas exhibit scene${art.theme}">${Array.from({length:16},(_,i)=>'<span style="--i:'+i+'">'+(stickers[art.tiles[i]]||'')+'</span>').join('')}</div>
+ <p>Your scene is saved on this device.</p>
+ ${btn('studio','Keep decorating','wide mint')+btn('shuffle','🎲 Quick Play','wide gold')+btn('parentReset','Start over with a parent','wide pick')}`
+}
+function studioAction(act,num){
+ if(act==='shuffle'){quickPlay();return true}
+ if(!completeSet())return false;
+ if(act==='studio'){chosen=-1;show('studio');return true}
+ if(page==='studio'){
+  const art=kid.art,y=$('.tray').scrollTop;
+  if(act.startsWith('theme'))art.theme=num;
+  else if(act.startsWith('stamp'))chosen=chosen===num?-1:num;
+  else if(act.startsWith('spot')){
+   if(chosen===-1&&art.tiles[num]==null){toast('Pick a sticker first.');return true}
+   art.tiles[num]=chosen===-1?null:chosen;chosen=-1
+  }else if(act==='display'){
+   if(!art.tiles.some(v=>v!=null)){toast('Place a sticker first.');return true}
+   save();sounds.effect('triumph');show('finale');return true
+  }else return false;
+  save();show();$('.tray').scrollTop=y;return true
+ }
+ if(page!=='finale')return false;
+ if(act==='parentReset'){
+  const a=21+rand(20),b=12+rand(12);resetGate=a+b;
+  popup('<h2>For parents</h2><p>'+a+' + '+b+' = ?</p>'+grid(mix([resetGate,resetGate-2,resetGate+3,resetGate+5]).map(v=>btn('verify'+v,v,'pick')).join('')));return true
+ }
+ if(act.startsWith('verify')){
+  if(resetGate!==num){modal.close();resetGate=null;return true}
+  resetGate='confirmed';
+  popup('<h2>Reset '+esc(kid.name)+'?</h2><p>This clears this child’s games, stars, history, stickers and scene. Other players keep their progress.</p>'+btn('backup','Back up first','wide blue')+btn('resetPlayer','Reset this player','wide pink'));return true
+ }
+ if(act==='resetPlayer'&&resetGate==='confirmed'&&modal.open){
+  const {name,age,avatar,reminder}=kid;
+  const next={name,age,avatar,reminder,stars:0,done:[]};
+  db.kids[db.active]=next;save();
+  if(failed){db.kids[db.active]=kid;return true}
+  kid=next;resetGate=null;show('home');return true
+ }
+ return false
+}
+function restoreLearning(p,k){
+ k.history={};
+ for(const id of route){
+  const h=p.history?.[id];if(!h)continue;
+  const clean=xs=>Array.isArray(xs)?[...new Set(xs.filter(x=>typeof x==='string'&&x.length<200))].slice(-15000):[];
+  k.history[id]={used:clean(h.used),review:clean(h.review),rounds:Number.isSafeInteger(h.rounds)?h.rounds:0}
+ }
+ k.rotation=route.filter(id=>Array.isArray(p.rotation)&&p.rotation.includes(id));
+ if(route.includes(p.lastGame))k.lastGame=p.lastGame;
+ if(p.art&&Array.isArray(p.art.tiles))k.art={theme:[0,1,2].includes(p.art.theme)?p.art.theme:0,tiles:p.art.tiles.slice(0,16).map(i=>Number.isInteger(i)&&stickers[i]?i:null)}
+}
+
 function action2(act,num){
  lastTouch=Date.now();
  if(act==='dashboard')return true;
@@ -346,7 +440,7 @@ function action2(act,num){
  }
  else if(act==='sheet'||act==='cert')printPage(act==='cert');
  else if(act==='print')window.print();
- else if(act==='backup')download('Sipnayan-backup.json',JSON.stringify({format:'sipnayan2',kids:db.kids.map(({round,...p})=>p)}),'application/json');
+ else if(act==='backup')download('Sipnayan-backup.json',JSON.stringify({format:'sipnayan2',kids:db.kids.map(({round,paused,...p})=>p)}),'application/json');
  else if(act==='restore')chooseBackup();
  else if(act==='import'&&pending){
   const copy={...db,kids:db.kids.concat(pending)};
