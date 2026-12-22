@@ -75,3 +75,25 @@ input{max-width:100%;padding:14px;border:2px solid #94c9cb;border-radius:16px;wi
 .confetti i{position:absolute;top:-22px;width:10px;height:17px;animation:fall 1.8s ease-in forwards}
 @keyframes fall{to{transform:translate(24px,110vh) rotate(700deg)}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
+.islands{display:grid;grid-template-columns:1fr 1fr;gap:18px 10px;margin:16px auto 36px;background:linear-gradient(145deg,#77deeb,#46b8cd);border-radius:32px;padding:16px 10px 36px}
+.island{border-radius:46%;background:#edffcc;box-shadow:0 6px #f9d894,0 11px #238ba34a;padding:14px 6px}
+.island:nth-child(even){transform:translateY(22px)}
+.island i{display:block;font:42px system-ui}
+.island small{display:block;color:#236359}
+.land{border-radius:22px;padding:10px;background:#d9efa2}
+.land1{background:#fff1be}.land2{background:#e2dfff}.land3{background:#ffceae}.land4{background:#c1edd8}.land5{background:#ffd1e7}
+.calendar{display:grid;width:100%;grid-template-columns:repeat(7,1fr);font-size:16px;gap:6px 1px}
+.calendar span{border-radius:10px;padding:4px}
+.cake{display:flex;width:95%;gap:3px;background:#fff}
+.cake i{flex:1;height:78px}
+.scene{font-size:22px}.fruit{font-size:22px}
+.dress{position:relative;display:inline-block;width:100%}
+.dress span{position:absolute;left:50%;top:0;transform:translate(-50%,-30%);font-size:48px}
+.stats,details{font-size:16px;text-align:left}
+details{padding:12px 4px;border-bottom:1px solid #dde7ef}
+article{padding:10px;border:4px double #178e86}
+h2{overflow-wrap:anywhere}
+@media print{main,#toast,dialog button{display:none!important}dialog[open]{position:static;max-height:none;width:100%;max-width:none;box-shadow:none;overflow:visible}dialog::backdrop{background:white}article{padding:24px}}
+.shelf{margin:12px 0;border-radius:22px;background:#ffffffa8;border:0;padding:0 12px 8px}
+.shelf summary{font-size:19px;padding:16px 4px;cursor:pointer}
+.shelf button{font-size:17px}
