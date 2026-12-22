@@ -311,7 +311,7 @@ function parseBackup(str){
  const obj=JSON.parse(str),int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
  if(obj.format!=='sipnayan2'||!Array.isArray(obj.kids)||!obj.kids.length)throw Error();
  return obj.kids.map(p=>{
-  if(typeof p.name!=='string'||p.name.length>16||!int(p.age-4,3)||typeof p.age!=='number'||!int(p.avatar,2)||!int(p.stars,1e9)||!Array.isArray(p.done)||!p.done.every(i=>int(i,route.length-1)))throw Error();
+  if(typeof p.name!=='string'||p.name.length>16||!int(p.age-4,3)||typeof p.age!=='number'||!int(p.avatar,names.length-1)||!int(p.stars,1e9)||!Array.isArray(p.done)||!p.done.every(i=>int(i,route.length-1)))throw Error();
   const k={name:p.name,age:p.age,avatar:p.avatar,stars:p.stars,done:[...new Set(p.done)],minutes:{},log:[]};
   for(const [key,max] of Object.entries({room:5,hat:4,growth:5,reminder:60}))if(int(p[key],max))k[key]=p[key];
   for(const [day,v] of Object.entries(p.minutes||{}))if(/^\d{4}-\d\d-\d\d$/.test(day)&&int(v,86400))k.minutes[day]=v;

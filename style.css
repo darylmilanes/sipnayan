@@ -248,3 +248,11 @@ dialog .dismiss{background:#33415f;color:white;margin-top:18px;box-shadow:0 4px 
 .piece{font-size:clamp(26px,8.5vw,44px);min-height:52px;padding:3px 0;border-radius:15px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .chosenPiece{background:#ffe585;outline:3px solid #c38015}
 .dragPiece{position:fixed;z-index:15;pointer-events:none;transform:translate(-50%,-95%);font-size:54px;filter:drop-shadow(1px 5px 3px #18234050)}
+
+.roster,.parade{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.roster button{flex:0 0 calc(25% - 6px);min-width:0;padding:7px 0;font-size:clamp(12px,3.5vw,17px);letter-spacing:-.3px}
+.roster .pet{width:min(88%,80px)}
+.roster.full button{flex-basis:calc(33.33% - 6px);font-size:clamp(14px,4vw,19px)}
+.roster small{display:block;font-size:13px;line-height:1.2}
+.parade .pet{width:21%}
+@media(max-width:360px){.roster button{flex-basis:calc(33.33% - 6px)}}

@@ -1,10 +1,10 @@
 'use strict';
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog');
-const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
+const key='sipnayan.v1', names=['Kiko','Tala','Pawi','Agila','Mingming','Bibi','Monmon'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-const upgrading=!['2.3','2.4','2.5','2.6','2.7'].includes(db.release);db.release='2.7';
+const upgrading=!['2.3','2.4','2.5','2.6','2.7','2.8'].includes(db.release);db.release='2.8';
 for(const child of db.kids){
  child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
 }
@@ -31,9 +31,13 @@ function save(){
  try{localStorage.setItem(key,JSON.stringify(db));failed=false}catch{failed=true;toast('Storage full. Progress unsaved.')}
 }
 function pet(i=0,m=''){
- const k=i===0,a=i===1,c=k?'#696fa0':a?'#bf7848':'#63d6a4';
+ const k=i===0,a=i===1,c=['#696fa0','#bf7848','#63d6a4','#fff6df','#ffb457','#ffe256','#995934'][i];
  const side=x=>`<g transform="translate(${x?200:0} 0) scale(${x?-1:1} 1)">
- ${k?'<path fill="#c37b89" d="M52 68Q16 55 5 91Q16 113 45 90"/>':a?'<ellipse cx="37" cy="56" rx="28" ry="35" fill="#ffba94"/>':'<path fill="#329e82" d="M66 114Q14 108 17 147Q53 151 66 114"/>'}
+ ${i===3?'<path fill="#936447" d="M95 43L59 9L55 30L20 18L34 49L10 54L36 98Z"/>':
+ i===4?'<path d="M32 75Q18 35 33 8Q55 15 79 40"/><path fill="#ff9496" stroke="none" d="M38 56L39 22L62 40Z"/>':
+ i===5?'<path fill="#ffe256" d="M39 103Q0 89 20 118L12 120Q26 145 56 123Z"/>':
+ i===6?'<circle cx="32" cy="83" r="28"/><circle cx="32" cy="83" r="16" fill="#ffbc91" stroke="none"/>':
+ k?'<path fill="#c37b89" d="M52 68Q16 55 5 91Q16 113 45 90"/>':a?'<ellipse cx="37" cy="56" rx="28" ry="35" fill="#ffba94"/>':'<path fill="#329e82" d="M66 114Q14 108 17 147Q53 151 66 114"/>'}
  </g>`;
  return `<svg viewBox="0 0 200 172" role="img" aria-label="${names[i]}" class="pet ${m==='yay'?'yay':''}" fill="${c}" stroke="#162144" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
  ${side(0)+side(1)}
@@ -42,10 +46,16 @@ function pet(i=0,m=''){
  ${k?'<path fill="#ffecc4" d="M62 46Q12 51 35 9Q-26 49 46 70ZM138 46Q188 51 165 9Q226 49 154 70Z"/><path d="M70 34Q84 5 111 14L101 23Q124 19 132 36" />':''}
  ${a?'<g fill="#ffdc94"><circle cx="69" cy="78" r="35"/><circle cx="131" cy="78" r="35"/></g>':''}
  ${i===2?'<path fill="#329e82" stroke="none" d="M82 37L100 30L118 37L111 52H89Z"/>':''}
+ ${i===3?'<path fill="#be9066" d="M59 33L46 13L85 22L97 4L117 22L149 12L139 34L101 49Z"/>':
+ i===4?'<path stroke="#a95a34" stroke-width="8" d="M84 32l4 11m12-13v17m16-15l-4 11"/><path d="M47 100L13 91M47 110L14 118M153 100L187 91M153 110L186 118"/>':
+ i===5?'<path d="M77 31Q64 0 101 22Q127 1 119 32"/>':
+ i===6?'<path fill="#ffd19b" stroke="none" d="M100 57C42 9 20 94 58 112C57 149 143 149 142 112C180 94 158 9 100 57Z"/><path d="M78 34Q71 8 111 9L101 19Q126 12 126 35"/>':''}
  <g class="eyes">${[69,131].map(x=>m==='yay'?`<path fill="none" d="M${x-12} 81q12 -20 24 0"/>`:`<ellipse cx="${x}" cy="78" rx="${a?24:15}" ry="${a?26:19}" fill="#19203b"/><circle fill="white" stroke="none" cx="${x-4}" cy="71" r="6"/>`).join('')}</g>
  <g stroke="none" fill="#ff9980"><ellipse cx="51" cy="104" rx="10" ry="6"/><ellipse cx="149" cy="104" rx="10" ry="6"/></g>
  ${k?'<ellipse cx="100" cy="116" rx="40" ry="28" fill="#ffbc8c"/><path d="M85 102l4 2m22 0l4 -2"/>':a?'<path d="M94 104h12l-6 5z"/>':''}
- <path fill="${m==='hint'?'none':'#ef7280'}" d="${m==='hint'?'M89 120q10 9 22 -2':'M81 116Q100 125 119 116Q101 151 81 116Z'}"/>
+ ${i===4||i===6?'<path fill="#593338" d="M92 101Q100 97 108 101L100 108Z"/>':''}
+ ${i===3?'<path fill="#8199bc" d="M82 109Q100 78 118 109L100 134Z"/>':i===5?'<path fill="#ff972b" d="M68 111Q100 84 132 111Q100 146 68 111Z"/>':''}
+ <path fill="${m==='hint'?'none':'#ef7280'}" d="${m==='hint'?'M90 120q10 -8 20 0':'M81 116Q100 125 119 116Q101 151 81 116Z'}"/>
  </svg>`
 }
 function header(){
@@ -121,7 +131,7 @@ function view(){
  if(page==='collection')return collection();
  const hero=`<div class="hero">${kid?dressed():pet(0)}</div>`;
  if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2 id="welcome">Hi, I’m ${names[avatar]}!</h2><p>Pick a friend</p>
- <div class="row small">${names.map((n,i)=>btn('avatar'+i,pet(i)+n,i===avatar?'selected':'pick')).join('')}</div>
+ <div class="roster">${names.map((n,i)=>btn('avatar'+i,pet(i)+'<br>'+n,i===avatar?'selected':'pick')).join('')}</div>
  <p><input maxlength="16" placeholder="${'Nickname (optional)'}"></p>
  <h2>${'How old are you?'}</h2>
  <div class="row">${[4,5,6,7].map(n=>btn('age'+n,n,age===n?'selected':'pick')).join('')}</div>
@@ -138,7 +148,7 @@ function view(){
  if(page==='round')return roundView();
  if(page==='finish')return '<h2>'+'Round complete!'+'</h2>'+btn('home','Home','gold');
  const title=`<h2>${sections()[pages.indexOf(page)]}</h2>`;
- if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
+ if(page==='friends')return title+`<div class="roster full">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n}<small>${['Carabao','Tarsier','Sea turtle','Philippine eagle','Cat','Duckling','Monkey'][i]}</small>`,kid.avatar===i?'mint':'')).join('')}</div>`;
  if(page==='rewards')return title+btn('collection','✨ Sticker collection','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${fmt(kid.stars)}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
  return journey()
 }
@@ -159,7 +169,7 @@ function settings(keep=false){
  ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
  ${btn('gate','Parent dashboard','blue')}
  ${btn('install','How to install','pick')}</div>
- <strong>Sipnayan · v2.7</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+ <strong>Sipnayan · v2.8</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
 }
 const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 function mangoBasket(n){
@@ -227,7 +237,7 @@ document.addEventListener('click',e=>{
  if(act==='install')return popup(`<h2>${'Install Sipnayan'}</h2><p>iPhone · Safari<br>${'Share → Add to Home Screen → Add'}</p><p>Android · Chrome<br>⋮ → ${'Install app or Add to Home screen'}</p>${btn('settings','‹ '+'Settings','wide gold')}`);
  if(act==='settings')return settings();
  if(act==='refresh'){refresh();return}
- if(/^friend[0-2]$/.test(act)){
+ if(/^friend[0-9]$/.test(act)&&num<names.length){
   kid.avatar=num;save();show();toast('✓ '+names[num]);return
  }
  if(act==='resume'){if(kid.round)kid.round.quick=false;daily();return kid.round?show('round'):question(focusId())}
@@ -265,7 +275,7 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.7');
+  const cache=await caches.open('sipnayan-2.8');
   await cache.addAll([...Array.from({length:10},(_,i)=>'scenes/'+i+'.webp'),'./','index.html','app.js','style.css','adventure.js','sound.js','jeepney.webp','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
@@ -506,7 +516,7 @@ function drop(e){
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,drop);
 function unlockScene(stop,next,reward,quick){
  const end=next===undefined,place=end?null:places[zone(next)];
- return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p>${reward}<div class="parade">${[0,1,2].map(i=>pet(i,'yay')).join('')}</div>
+ return `<section class="panel victory" role="status"><div class="rays">✨ 🏆 ✨</div><h2>${stop[1]} complete!</h2><p>⭐⭐⭐⭐⭐ · +1 star</p>${reward}<div class="parade">${names.map((_,i)=>pet(i,'yay')).join('')}</div>
  <div class="reveal land${end?5:zone(next)}"><b>${end?'All adventures complete!':'New adventure unlocked!'}</b><div class="postcard">${end?'🏅':place[0]}</div><h2>${end?'Island champion':place[1]}</h2><p>${end?'You finished every trail in Sipnayan!':place[2]}</p></div>
  ${quick||end?finishButtons(stop[3].at(-1),quick):btn('start'+next,'Explore '+place[1]+' →','wide gold')}</section>`
 }
