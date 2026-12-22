@@ -4,7 +4,7 @@ const extra=[
  ['🕰️','Clock Quest'],['📆','Calendar'],['📏','Length'],['⚖️','Weight'],['🥛','Capacity'],['🍰','Rice Cake Slices'],['🍌','Share equally'],['🍍','Equal groups'],['➗','Division'],['🛖','Build a Bamboo House'],['🎉','Festival Hunt']
 ];
 const places=[
- ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[6,5,0,1,3,8,20]],
+ ['🌾','Banaue rice fields','Kiko needs help counting the harvest.',[0,6,5,1,3,8,20]],
  ['🏖️','Palawan beach','Pawi needs a trail of shapes to reach the sea.',[7,2,14,15,16,12]],
  ['🚐','Manila streets','Help Tala get the riders to town and count their shells.',[9,10,11,19,4,13,17,18]],
  ['🏝️','Cebu market','Kiko is shopping for a picnic. Help him pay.',[21,22,23,24,25,26]],
@@ -41,8 +41,8 @@ function plan(){
  return {weak,review,next,pick:weak[0]??review[0]??next}
 }
 function daily(){
- if(kid.day?.date!==dateKey()){
-  kid.day={date:dateKey(),id:plan().pick,done:false};save()
+ if(kid.day?.date!==dateKey()||!available(kid.day.id)){
+  kid.day={date:dateKey(),id:focusId(),done:false};save()
  }
  return kid.day
 }
@@ -149,31 +149,30 @@ function extraView(r){
 const hats=['','🧢','🎀','👑','🎓'];
 const decor=['','🪴','🪁','🎐','🏮','🎄'];
 const stickers=['🥭','🐚','🚐','🥥','🌺','🦋','🦜','🐬','🌈','🏆'];
-function libraryView(play){
- const p=plan(),ids=route.filter(id=>isGame(id)===play);
- return btn('map','🗺️ Adventure map','wide mint')+places.map(([icon,name,,items],i)=>{
-  const choices=items.filter(id=>ids.includes(id));
-  if(!choices.length)return '';
-  return '<details class="shelf" '+(choices.includes(p.pick)||i===0?'open':'')+'><summary>'+icon+' '+name+'</summary>'+
-   choices.map(id=>btn('start'+id,'<span>'+(symbols[id]||extra[id-21][0])+'</span>'+titles()[id]+(kid.done.includes(id)?' ⭐':''),'list wide')).join('')+'</details>'
- }).join('')
-}
 function dressed(){
  return `<div class="dress">${pet(kid.avatar)}<span>${hats[kid.hat||0]}</span></div>`
 }
+// First unfinished activity plus completed and previously started activities.
+function nextLevel(){return route.find(id=>!kid.done.includes(id))}
+function available(id){
+ return route.includes(id)&&(id===nextLevel()||kid.done.includes(id)||kid.round?.id===id||kid.opened?.includes(id))
+}
+function focusId(){return kid.round?.id??nextLevel()??plan().pick}
 function journey(){
- const p=plan(),day=daily();
- return `<h2>Island adventure</h2><p>${season()} · ${kid.done.length} / ${route.length} trails</p>
- ${btn('start'+day.id,(day.done?'✓ ':'☀️ ')+'Daily adventure · '+titles()[day.id],'wide gold')}
- <div class="islands">${places.map(([icon,name,,ids],i)=>btn('zone'+i,`<i>${icon}</i>${name}<small>${ids.filter(x=>kid.done.includes(x)).length} / ${ids.length}</small>`,'island')).join('')}</div>
- ${btn('start37','🎉 '+season(),'wide pink')}
- ${btn('start'+p.pick,'Try next · '+titles()[p.pick],'wide mint')}
- ${[p.weak,p.review].map((ids,i)=>ids.length?'<h2>'+['Practice','Review'][i]+'</h2>'+ids.slice(0,3).map(id=>btn('start'+id,titles()[id],'wide')).join(''):'').join('')}`
+ const next=nextLevel();
+ return `<h2>Adventure map</h2><p>${kid.done.length} of ${route.length} complete</p>
+ <div class="islands">${places.map(([icon,name,,ids],i)=>{
+  const unlocked=ids.some(available);
+  const label=`<i>${icon}</i>${name}<small>${unlocked?ids.filter(x=>kid.done.includes(x)).length+' / '+ids.length:'🔒 Locked'}</small>`;
+  return unlocked?btn('zone'+i,label,'island'):'<div class="island shut">'+label+'</div>'
+ }).join('')}</div>
+ <p>${next===undefined?'All trails unlocked!':'Finish one round to unlock the next game.'}</p>`
 }
 function visit(i){
  const [icon,name,story,ids]=places[i],done=ids.every(id=>kid.done.includes(id));
- const target=ids.find(id=>!kid.done.includes(id));
- popup(`<div class="land land${i}">${pet(guides[i],done?'yay':'')}<h2>${icon} ${name}</h2><p>${done?'You helped '+names[guides[i]]+' finish this trail!':story}</p></div>${ids.map(id=>btn('start'+id,(kid.done.includes(id)?'⭐ ':target===id?'▶ ':'')+titles()[id],target===id?'wide gold':'wide pick')).join('')}`)
+ const open=ids.filter(available),focus=focusId();
+ if(!open.length)return;
+ popup(`<div class="land land${i}">${pet(guides[i],done?'yay':'')}<h2>${icon} ${name}</h2><p>${done?'You helped '+names[guides[i]]+' finish this trail!':story}</p></div>${open.map(id=>btn('start'+id,(kid.done.includes(id)?'⭐ ':'▶ ')+titles()[id],focus===id?'wide gold':'wide pick')).join('')}`)
 }
 function world(){
  const shelf=(items,key,price)=>grid(items.map((x,i)=>kid.stars>=i*price?btn(key+i,(x||'None')+((kid[key]||0)===i?' ✓':''),'pick'):`<span>🔒 ${i*price} ⭐</span>`).join(''));
@@ -207,16 +206,16 @@ function rows(){
   return [titles()[i],solo,s.all.length-solo,s.mastered?'Mastered':s.all.length?'Learning':'New',difficulty(i)+1]
  })
 }
-function dashboard(){
+function dashboard(keep=false){
  const p=plan();
  popup(`<h2>${esc(kid.name)} · Age ${kid.age}</h2><p>⭐ ${kid.stars} · ${route.filter(i=>skill(i).mastered).length} skills mastered</p>
  <div class="stats">${periods().map(([s,total,solo,min])=>`<p><b>${s}</b><br>${solo} of ${total} solved independently · ${min} min</p>`).join('')}</div>
  <p>Active play time is approximate. Weeks start Monday. Reports use the latest 6,000 answers since v2.0.</p>
- ${btn('start'+p.pick,'Practice · '+titles()[p.pick],'wide mint')}
+ ${available(p.pick)?btn('start'+p.pick,'Practice · '+titles()[p.pick],'wide mint'):''}
  <h3>Break reminder</h3>${grid([0,10,15,30].map(n=>btn('remind'+n,n?n+' min':'Off',(kid.reminder||0)===n?'gold':'pick')).join(''))}
  <div class="stack">${[['report','Download report (CSV)'],['sheet','Print practice sheet'],['cert','Achievement certificate'],['backup','Back up profiles and progress'],['restore','Restore profiles']].map(([a,l])=>btn(a,l,'blue')).join('')}</div>
  <p>Backups include progress and rewards. Unfinished rounds restart after import.</p><h3>Skill reports</h3><p>Mastery needs at least 8 answers and 80% independent success over the last 10.</p>
- ${rows().map(([name,x,y,state,l],j)=>`<details><summary>${name} · ${state}</summary><p>${x} independent · ${y} assisted · Level ${l}</p>${btn('start'+route[j],'Practice','mint')}</details>`).join('')}`)
+ ${rows().map(([name,x,y,state,l],j)=>`<details><summary>${name} · ${state}</summary><p>${x} independent · ${y} assisted · Level ${l}</p>${available(route[j])&&route[j]!==p.pick?btn('start'+route[j],'Practice','mint'):''}</details>`).join('')}`,keep)
 }
 function download(name,text,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
@@ -244,7 +243,7 @@ function parseBackup(str){
    k.log.push([time,id,help,tries])
   }
   if(p.day?.date===dateKey()&&int(p.day.id,37))k.day={date:p.day.date,id:p.day.id,done:!!p.day.done};
-  return k
+  k.opened=Array.isArray(p.opened)?p.opened.filter(i=>int(i,37)):[];return k
  })
 }
 function chooseBackup(){
@@ -259,8 +258,8 @@ function chooseBackup(){
 }
 function action2(act,num){
  lastTouch=Date.now();
- if(act==='dashboard')dashboard();
- else if(act.startsWith('remind')){kid.reminder=num;save();dashboard()}
+ if(act==='dashboard')return true;
+ else if(act.startsWith('remind')){kid.reminder=num;save();dashboard(true)}
  else if(act==='report'){
   const values=[['Period','Answers','Independent','Minutes'],...periods(),[],['Skill','Independent','Assisted','Status','Level'],...rows()];
   download('Sipnayan-'+dateKey()+'.csv',values.map(v=>v.join(',')).join('\r\n'),'text/csv')
@@ -279,7 +278,7 @@ function action2(act,num){
   const r=kid.round;r.picked=act==='empty'?0:Math.min(999,r.picked+num);save();show('round')
  }
  else if(act.startsWith('hat')||act.startsWith('room')){kid[act.startsWith('hat')?'hat':'room']=num;save();show()}
- else if(act==='wave')popup(pet(kid.avatar,'yay')+'<p>'+['Let’s count together!','Let’s find a pattern!','Slow and steady!'][kid.avatar]+'</p>'+btn('start'+[6,2,12][kid.avatar],'Play together','wide mint'));
+ else if(act==='wave')popup(pet(kid.avatar,'yay')+'<p>'+['Let’s count together!','Let’s find a pattern!','Slow and steady!'][kid.avatar]+'</p>'+btn('resume','Play together','wide mint'));
  else if(act==='water'){
   const g=kid.growth||0;
   if(g>=5||kid.stars<(g+1)*5)toast(g>=5?'Your mango tree is ready!':'Earn more stars first.');

@@ -4,7 +4,10 @@ const key='sipnayan.v1', names=['Kiko','Tala','Pawi'];
 let db={kids:[],active:0,fx:true,music:true,mute:false},failed=false;
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{failed=true}
 if(!db.release){db.music=true;db.release='1.2';delete db.lang;delete db.voice}
-db.release='2.0';
+db.release='2.1';
+for(const child of db.kids){
+ child.opened=[...new Set([...(child.opened||[]),...(child.log||[]).map(e=>e[1]),child.round?.id].filter(id=>route.includes(id)))];
+}
 let kid=db.kids[db.active],page=kid?'home':'new',age=4,avatar=0,locked=false,timer,notice;
 
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -33,21 +36,8 @@ function pet(i=0,m=''){
  <path fill="${m==='hint'?'none':'#ef7280'}" d="${m==='hint'?'M89 120q10 9 22 -2':'M81 116Q100 125 119 116Q101 151 81 116Z'}"/>
  </svg>`
 }
-let ctx,musicLoop,step=0;
-function tone(f,d=.12,v=.065){
- if(!ctx||db.mute)return;
- const o=ctx.createOscillator(),g=ctx.createGain();
- o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+d);
- o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d)
-}
-function music(){
- clearInterval(musicLoop);
- if(db.music&&!db.mute)musicLoop=setInterval(()=>{
- if(!document.hidden&&!locked)tone([392,494,587,659,587,494,440,330][step++%8],.8,.025)
- },560)
-}
 function header(){
- return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('gate','⚙️','Parents')}</header>`
+ return `<header>${page==='home'?btn('profiles',`<img width="38" style="border-radius:50%;vertical-align:middle" src="icon-192.png" alt="${'Profiles'}">`):icon('home','🏠','Home')}<b>⭐ ${kid.stars}</b>${icon('mute',db.mute?'🔇':'🔊','Sound')}${icon('settings','⚙️','Settings')}</header>`
 }
 const games=['Mango Mania','Catch It!','Pawi’s Path','Banana Balance','Lobo Pop'];
 const symbols=['🥭','🐟','🐢','🍌','🎈','🔢','🧺','🔺','⚖️','➕','➖','🔗','📏','🧱','🦘','🧦','⚖️','🔄','💡','🚐','🎣'];
@@ -56,45 +46,80 @@ const isGame=i=>i<5||i===19||i===20||[22,23,27,32,36,37].includes(i);
 const sections=()=>['Learn','Play','Rewards','Friends'];
 const pages=['learn','play','rewards','friends'];
 function show(next=page){
+ const y=page===next?window.scrollY:0;
  clearTimeout(timer);locked=false;modal.close();page=next;
  document.documentElement.lang='en-US';
  main.innerHTML=(kid&&page!=='new'?header():'')+view();
- window.scrollTo(0,0);
+ window.scrollTo(0,y);
 }
 function view(){
  if(page==='map')return journey();
  if(page==='world')return world();
  const hero=`<div class="hero">${kid?dressed():pet(0)}</div>`;
- if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2>${'Pick a friend'}</h2>
+ if(page==='new')return `<h1>Sipnayan</h1><section class="panel"><h2 id="welcome">Hi, I’m ${names[avatar]}!</h2><p>Pick a friend</p>
  <div class="row small">${names.map((n,i)=>btn('avatar'+i,pet(i)+n,i===avatar?'selected':'pick')).join('')}</div>
  <p><input maxlength="16" placeholder="${'Nickname (optional)'}"></p>
  <h2>${'How old are you?'}</h2>
  <div class="row">${[4,5,6,7].map(n=>btn('age'+n,n,age===n?'selected':'pick')).join('')}</div>
  <div class="stack">${btn('create','Let’s play!','gold')+(kid?btn('home','Back','pick'):'')}</div></section>`;
- if(page==='home')return `<h1>Sipnayan</h1>${hero}<h2>${'Hi'}, ${esc(kid.name)}!</h2>
- ${btn('resume','▶ '+(kid.round?'Continue':'Daily adventure'),'gold wide')}
- ${btn('map','🗺️ Adventure map','mint wide')}
- ${grid(sections().map((s,i)=>btn(pages[i],`<i>${['📚','🎮','🏆','🐾'][i]}</i>${s}`,['mint','pink','','blue'][i])).join(''))}`;
+ if(page==='home'){
+  const id=focusId();
+  return `<h1>Sipnayan</h1>${hero}<h2>Hi, I’m ${names[kid.avatar]}!</h2>
+  ${btn('resume',(kid.round?'Continue':'▶ Play')+' · '+titles()[id],'gold wide')}
+  ${grid(btn('map','<i>🗺️</i>Adventure map','mint')+btn('rewards','<i>🏆</i>Rewards','blue'))}
+  ${btn('friends','🐾 Friends','wide')}`
+ }
  if(page==='round')return roundView();
  if(page==='finish')return '<h2>'+'Round complete!'+'</h2>'+btn('home','Home','gold');
  const title=`<h2>${sections()[pages.indexOf(page)]}</h2>`;
- if(page==='friends')return title+btn('world','Dress up and play','wide gold')+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
+ if(page==='friends')return title+`<div class="stack">${names.map((n,i)=>btn('friend'+i,pet(i)+`<br>${n} · ${['Carabao','Tarsier','Sea turtle'][i]}`,kid.avatar===i?'mint':'')).join('')}</div>`;
  if(page==='rewards')return title+btn('world','🏡 My little world','gold wide')+`<section class="panel">${pet(kid.avatar,'yay')}<h2>⭐ ${kid.stars}</h2>${[[kid.done.length,'First round'],[kid.stars>=20,'20 stars'],[[0,1,2,3,4,19,20].every(i=>kid.done.includes(i)),'All seven games'],[kid.stars>=50,'Star collector'],[kid.done.includes(22),'Store helper'],[kid.done.includes(36),'Builder'],[route.some(i=>skill(i).mastered),'Skill champion'],[kid.done.length===titles().length,'All activities']].map(([yes,s])=>`<p>${yes?'🏅':'🔒'} ${s}</p>`).join('')}</section>`;
- return title+libraryView(page==='play')
+ return journey()
 }
 const rand=n=>Math.floor(Math.random()*n);
 function mix(a){
  for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-function popup(html){
+function popup(html,keep=false){
+ const y=keep?modal.scrollTop:0;
  modal.innerHTML=html+btn('close','Close','wide pick');
- if(!modal.open)modal.showModal()
+ if(!modal.open)modal.showModal();
+ modal.scrollTop=y
 }
-function settings(){
- popup(`<h2>${'Parent settings'}</h2>Sipnayan v2.0${btn("dashboard","Parent dashboard","wide mint")}
- <div class="stack">${['fx','music'].map((k,i)=>btn(k,['Effects','Music'][i]+' '+(db[k]?'✓':'—'),db[k]?'mint':'pick')).join('')}
- ${btn('install','How to install','gold')+btn('refresh','Refresh app','blue')}</div>`)
+function settings(keep=false){
+ popup(`<h2>Settings</h2><div class="stack">
+ ${btn('soundAll','Sound · '+(db.mute?'Off':'On'),db.mute?'pick':'mint')}
+ ${['music','fx'].map((k,i)=>btn(k,['Background music','Sound effects'][i]+' · '+(db[k]?'On':'Off'),db[k]?'mint':'pick')).join('')}
+ ${btn('gate','Parent dashboard','blue')}
+ ${btn('install','How to install','pick')}</div>
+ <strong>Sipnayan · v2.1</strong>${btn('refresh','Check for updates','wide gold')}`,keep)
+}
+const numberWords='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+function mangoBasket(n){
+ return `<div class="orchard"><span class="branch">🌿🥭🌿</span><div class="basket">${'<i>🥭</i>'.repeat(n)}</div><strong aria-live="polite">🧺 ${n}</strong></div>`
+}
+function moveMango(delta){
+ const r=kid.round,old=r.picked;
+ r.picked=Math.max(0,Math.min(20,old+delta));
+ if(old===r.picked)return;
+ r.miss=0;save();
+ const box=$('.basket'),branch=$('.branch');
+ const fruit=delta>0?document.createElement('i'):box.lastElementChild;
+ if(delta>0){fruit.textContent='🥭';box.appendChild(fruit)}
+ const dest=fruit.getBoundingClientRect(),src=branch.getBoundingClientRect();
+ const x=src.left+src.width/2-dest.left-dest.width/2,y=src.top-dest.top;
+ const frames=[{transform:'translate('+x+'px,'+y+'px) rotate(-30deg)'},{transform:'translate(0,0) rotate(0)'}];
+ if(delta<0)fruit.remove();
+ const count=$('.orchard strong');count.textContent='🧺 '+r.picked;
+ $('.panel [role=status]').textContent='';
+ if(!box.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const fly=fruit.cloneNode(true);
+ Object.assign(fly.style,{position:'fixed',left:dest.left+'px',top:dest.top+'px',pointerEvents:'none',zIndex:3,font:'22px system-ui'});
+ document.body.appendChild(fly);
+ if(delta>0)fruit.style.visibility='hidden';
+ const animation=fly.animate(delta>0?frames:frames.reverse(),{duration:390,easing:'ease-in-out'});
+ animation.onfinish=animation.oncancel=()=>{fly.remove();fruit.style.visibility=''}
 }
 function profiles(){
  popup(`<h2>${'Who’s playing?'}</h2><div class="stack small">${db.kids.map((p,i)=>btn('user'+i,pet(p.avatar)+esc(p.name)+' · '+p.age,'pick')).join('')}${btn('new','+ '+'Add profile','gold')}</div>`)
@@ -104,12 +129,14 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
  const act=el.dataset.a,num=Number(act.replace(/\D/g,''));
  if(locked&&act!=='home'&&act!=='mute')return;
- try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();music()}ctx.resume()}catch{}
- if(db.fx)tone(520,.08);
+ if(!['mute','soundAll','fx','music'].includes(act)){
+  sounds.sync();if(act!=='check'&&!act.startsWith('ans'))sounds.effect(act==='less'?'low':'tap')
+ }
+ if((act.startsWith('start')||act.startsWith('replace'))&&!available(num))return toast('Finish the next game first.');
  if(action2(act,num))return;
  if(act==='close'){modal.close();return}
  if(act.startsWith('age')||act.startsWith('avatar')){
-  if(act.startsWith('age'))age=num;else avatar=num;
+  if(act.startsWith('age'))age=num;else {avatar=num;$('#welcome').textContent='Hi, I’m '+names[avatar]+'!'}
   el.parentNode.querySelectorAll('button').forEach(b=>b.className=b===el?'selected':'pick');return
  }
  if(act==='create'){
@@ -118,22 +145,25 @@ document.addEventListener('click',e=>{
  }
  if(act==='profiles')return profiles();
  if(act.startsWith('user')){kid=db.kids[num];db.active=num;save();show('home');return}
- if(act==='mute'){db.mute=!db.mute;save();music();$('header').outerHTML=header();return}
+ if(['mute','soundAll','music','fx'].includes(act)){
+  if(act==='mute'||act==='soundAll')db.mute=!db.mute;
+  else{db[act]=!db[act];if(db[act])db.mute=false}
+  if(!db.mute&&!db.music&&!db.fx&&(act==='mute'||act==='soundAll'))db.music=db.fx=true;
+  save();sounds.sync();sounds.effect('tap');$('header').outerHTML=header();
+  if(act!=='mute')settings(true);return
+ }
  if(act==='gate'){
   let a=12+rand(9),b=5+rand(6);gate=a+b;
   popup(`<h2>${'For parents'}</h2><p>${a} + ${b} = ?</p>${grid(mix([gate,gate-1,gate+2,gate+3]).map(n=>btn('gate'+n,n,'blue')).join(''))}`);return
  }
- if(act.startsWith('gate'))return num===gate?settings():modal.close();
- if(['music','fx'].includes(act)){
-  db[act]=!db[act];music();save();settings();return
- }
+ if(act.startsWith('gate'))return num===gate?dashboard():modal.close();
  if(act==='install')return popup(`<h2>${'Install Sipnayan'}</h2><p>iPhone · Safari<br>${'Share → Add to Home Screen → Add'}</p><p>Android · Chrome<br>⋮ → ${'Install app or Add to Home screen'}</p>${btn('settings','‹ '+'Settings','wide gold')}`);
  if(act==='settings')return settings();
  if(act==='refresh'){refresh();return}
  if(/^friend[0-2]$/.test(act)){
   kid.avatar=num;save();show();toast('✓ '+names[num]);return
  }
- if(act==='resume')return kid.round?show('round'):question(daily().id);
+ if(act==='resume'){daily();return kid.round?show('round'):question(focusId())}
  if(act.startsWith('start')){
   if(kid.round?.id===num)return show('round');
   if(kid.round)return popup(`<h2>${'Start a new round?'}</h2><p>${'Your stars are safe. This replaces the unfinished round.'}</p>${btn('replace'+num,'Start','gold wide')}`);
@@ -150,10 +180,7 @@ document.addEventListener('click',e=>{
   else {r.stage=1;if(act==='ride')r.help=true}
   save();show('round');return
  }
- if(act==='more'||act==='less'){
-  const r=kid.round;r.picked=Math.min(20,Math.max(0,r.picked+(act==='more'?1:-1)));r.miss=0;save();
-  $('.board').textContent='🧺 '+r.picked;$('[role=status]').textContent='';return
- }
+ if(act==='more'||act==='less')return moveMango(act==='more'?1:-1);
  if(act==='check'||act.startsWith('ans'))return answerNow(act==='check'?(kid.round.id===12?kid.round.pos:kid.round.picked):num,el);
  if(act==='new'){age=4;avatar=0}
  show(act)
@@ -164,8 +191,8 @@ async function refresh(){
   const reg=await navigator.serviceWorker.getRegistration();
   if(reg)await reg.update();
   const res=await fetch('./sw.js',{cache:'reload'});if(!res.ok)throw Error();
-  const cache=await caches.open('sipnayan-2.0');
-  await cache.addAll(['./','index.html','app.js','style.css','adventure.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
+  const cache=await caches.open('sipnayan-2.1');
+  await cache.addAll(['./','index.html','app.js','style.css','adventure.js','sound.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png'].map(x=>new Request(new URL(x,location.href),{cache:'reload'})));
   location.reload()
  }catch{toast('Check your connection')}
 }
@@ -176,6 +203,7 @@ const shapes=['circle','square','triangle','teardrop'];
 const group=(n,s)=>`<div class="group">${'<i>'.concat(s,'</i>').repeat(n)}</div>`;
 const guide=id=>guides[zone(id)];
 function question(id,n=0,render=true){
+ if(!n){kid.opened??=[];if(!kid.opened.includes(id))kid.opened.push(id)}
  const level=difficulty(id),max=[5,10,15,20][level],limit=[10,20,50,100][level],count=level+2>4?4:level+2;
  if(id>=21){kid.round=makeExtra(id,n,level);save();if(render)show('round');return}
  let a=1+rand(max),b=1+rand(max-1),answer=a,options=[],seq=[],operation='';
@@ -233,7 +261,7 @@ function lesson(r){
  const countTip='Count each item once.';
  const mathTip=add?'Count forward from the first number.':'Count back from the first number.';
  switch(id){
- case 0:return [`Pick ${a} mangoes.`,`🧺 ${picked}`,'Use + to pick one or − to put one back.'];
+ case 0:return [`Pick ${numberWords[a]} ${a===1?'mango':'mangoes'}.`,mangoBasket(picked),'Use + to pick one or − to put one back.'];
  case 1:case 5:return [`${id===1?'Catch':'Find'} the number.`,group(a,id===1?'🐠':'⭐'),countTip];
  case 2:return ['What comes next?',seq.map(shape).join(' ')+' ?','Find the part that repeats.'];
  case 3:case 8:return [n%2?'Which group has fewer?':'Which group has more?','',countTip];
@@ -263,14 +291,14 @@ function roundView(){
  const r=kid.round,z=zone(r.id);
  return '<div class="land land'+z+'"><small>'+places[z][0]+' '+titles()[r.id]+' · '+names[guide(r.id)]+'</small></div>'+
  (r.id>=21?'<div class="row small">'+pet(guide(r.id),r.miss?'hint':'')+'<b>'+(r.n+1)+' / 5</b></div>'+extraView(r):classicView())+
- btn('hint','💡 Hint','wide gold')+btn('map','🗺️ Adventure map','wide')
+ btn('hint','💡 Hint','wide gold')
 }
 function classicView(){
  const r=kid.round,{id,n,options,miss,stage}=r;
  const [prompt,board,hint]=lesson(r);
  let choices='';
  if(id===0||id===12){
-  choices=`<div class="row">${id===0?btn('less','− 1','pick')+btn('more','🥭 +1','gold'):btn('left','←','blue')+btn('right','→','blue')}</div>${btn('check','Done','mint wide')}`
+  choices=`<div class="row">${id===0?btn('less','− Put back','pick')+btn('more','+ Pick one','gold'):btn('left','←','blue')+btn('right','→','blue')}</div>${btn('check','Done','mint wide')}`
  }else if(id===3||id===8){
   choices='<div class="stack">'+options.map(v=>btn('ans'+v,group(v,id===3?'🍌':'🐚'),'pick')).join('')+'</div>'
  }else if(id===17&&!stage)choices=btn('trade',r.operation==='+'?'Trade 10 ones for 1 ten':'Trade 1 ten for 10 ones','wide gold');
@@ -285,10 +313,10 @@ function classicView(){
  <section class="panel"><h2>${prompt}</h2>
  ${board!==''?`<div class="board">${board}</div>`:''}
  <p role="status">${miss?'💡 '+hint:''}</p>${choices}</section>
- ${btn(isGame(id)?'play':'learn','‹ '+sections()[isGame(id)?1:0],'wide')}`
+ `
 }
 function retry(){
- if(db.fx)tone(294,.28);
+ sounds.effect('low');
  kid.round.help=true;kid.round.miss++;save();show('round')
 }
 function answerNow(v){
@@ -299,7 +327,7 @@ function answerNow(v){
   r.net.push(v);
   if(r.net.length<r.seq.length){
    r.answer=r.seq[r.net.length];r.miss=0;save();show('round');
-   if(db.fx)tone(680,.25);return
+   sounds.effect('tap');return
   }
  }
  locked=true;kid.stars++;record(r);
@@ -308,9 +336,9 @@ function answerNow(v){
  if(n===4&&!kid.done.includes(id))kid.done.push(id);
  const stop=places[zone(id)],cleared=n===4&&stop[3].every(i=>kid.done.includes(i));
  if(n<4)question(id,n+1,false);else save();
- if(db.fx)[523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>{if(locked&&db.fx)tone(f,.46)},i*160));
+ sounds.effect('win');
  const confetti=Array.from({length:42},(_,i)=>`<i style="left:${rand(98)}%;background:${['#eb6384','#ffbc08','#14846e','#7363ed'][i%4]};animation-delay:${rand(450)}ms"></i>`).join('');
- main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div><section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${kid.stars%5===0&&kid.stars<=50?'<p>New sticker! '+stickers[kid.stars/5-1]+'</p>':''}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${btn('map','Back to the map','blue')+btn('start'+plan().pick,'Next · '+titles()[plan().pick],'mint')+btn('start'+id,'Play again','gold')+btn('rewards','Rewards','mint')+btn('home','Home')}</div>`:''}</section>`;
+ main.innerHTML=header()+`<div class="confetti" aria-hidden="true">${confetti}</div><section class="panel" role="status">${pet(guide(id),'yay')}<h2>${kid.stars%25===0?'🏆 '+kid.stars+' stars!':n===4?'Round complete!':'Great job!'}</h2><p>⭐ +1</p>${id===36?cottage(n+1):''}${kid.stars%5===0&&kid.stars<=50?'<p>New sticker! '+stickers[kid.stars/5-1]+'</p>':''}${n===4?`<p>⭐⭐⭐⭐⭐</p>${cleared?'<p>'+names[guide(id)]+' finished the '+stop[1]+' trail with you!</p>':''}<div class="stack">${nextLevel()===undefined?btn('map','Adventure map','blue'):btn('start'+nextLevel(),'Next · '+titles()[nextLevel()],'mint')}${btn('start'+id,'Play again','gold')}</div>`:''}</section>`;
  window.scrollTo(0,0);
  timer=setTimeout(()=>{if(n<4)show('round');else{page='finish';locked=false}},2300)
 }
